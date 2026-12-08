@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Spokane Square Dance | Spokane Area Council</title>
+<meta name="description" content="Square, round, line and clogging lessons and dances in Spokane, the Valley, Coeur d’Alene and beyond. No partner needed.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Nunito:wght@400;600;700&display=swap">
+<style>
+:root{--bg:#f3eaff;--surface:#fff;--ink:#1a1325;--muted:#5f5478;--red:#7a2fe0;--red-ink:#fff;--navy:#1a1325;--gold:#d8c3ff;--line:#e3d3fb;--hero1:#8a3ffc;--hero2:#4a1fb0;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#150f22;--surface:#231a36;--ink:#fbf8ff;--muted:#cbbde6;--red:#c4a3ff;--red-ink:#1a1325;--navy:#c4a3ff;--gold:#d8c3ff;--line:#3d2f59;--hero1:#7a2fe0;--hero2:#3b1790;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#150f22;--surface:#231a36;--ink:#fbf8ff;--muted:#cbbde6;--red:#c4a3ff;--red-ink:#1a1325;--navy:#c4a3ff;--gold:#d8c3ff;--line:#3d2f59;--hero1:#7a2fe0;--hero2:#3b1790;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px);scroll-behavior:smooth}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.6 Nunito,system-ui,-apple-system,"Segoe UI",sans-serif}
+h1,h2,h3{font-family:Fraunces,Georgia,"Times New Roman",serif;line-height:1.15;margin:0 0 .5em}
+a{color:var(--red)}
+.wrap{max-width:1050px;margin:0 auto;padding:0 20px}
+header.nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--surface);border-bottom:1px solid var(--line)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--surface);z-index:21}
+.nav .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:10px;padding-bottom:10px;flex-wrap:wrap}
+.brand{font-family:Fraunces,Georgia,serif;font-weight:800;font-size:1.2rem;color:var(--ink);text-decoration:none}
+.nav nav{display:flex;gap:4px 14px;flex-wrap:wrap}
+.nav nav a{color:var(--ink);text-decoration:none;font-weight:700;font-size:.95rem;padding:6px 4px}
+.nav nav a:hover{color:var(--red)}
+.hero{background:linear-gradient(135deg,var(--hero1),var(--hero2));color:#fff;padding:72px 0 80px;position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;right:-80px;top:-80px;width:340px;height:340px;border-radius:50%;border:40px solid rgba(216,195,255,.3)}
+.hero h1{font-size:clamp(2.3rem,6vw,4rem);font-weight:800;max-width:14ch}
+.hero p{max-width:34em;font-size:1.2rem;margin:0 0 1.4em}
+.btn{display:inline-block;background:var(--gold);color:#1a1325;font-weight:800;text-decoration:none;padding:14px 26px;border-radius:999px;margin:0 10px 10px 0}
+.btn.alt{background:transparent;color:#fff;border:2px solid rgba(255,255,255,.7)}
+.next{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px 22px;margin-top:-36px;position:relative;z-index:2;display:flex;gap:18px;flex-wrap:wrap;align-items:center;box-shadow:0 6px 20px rgba(0,0,0,.08)}
+.next b{font-family:Fraunces,Georgia,serif;font-size:1.15rem}
+section{padding:56px 0}
+section h2{font-size:clamp(1.7rem,4vw,2.3rem);color:var(--ink)}
+.lead{color:var(--muted);max-width:40em}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px}
+.card h3{font-size:1.2rem;margin-bottom:.3em}
+.card p{margin:.3em 0;color:var(--muted);font-size:.98rem}
+.tag{display:inline-block;font-size:.78rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;background:var(--gold);color:#1a1325;border-radius:999px;padding:2px 10px;margin-bottom:8px}
+.fs{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-top:24px}
+.f{text-align:center;padding:18px 10px;background:var(--surface);border:1px solid var(--line);border-radius:14px}
+.f strong{display:block;font-family:Fraunces,Georgia,serif;font-size:1.15rem;color:var(--red)}
+.f span{font-size:.9rem;color:var(--muted)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}
+.chip{font:inherit;font-weight:700;border:2px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:8px 16px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:var(--bg)}
+.wide{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:560px;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+th,td{text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);font-size:.97rem;vertical-align:top}
+th{color:var(--muted);font-size:.8rem;text-transform:uppercase;letter-spacing:.05em}
+.band{background:var(--surface);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.note{background:var(--surface);border-left:6px solid var(--gold);border-radius:8px;padding:14px 18px;color:var(--muted);margin-top:18px;font-size:.97rem}
+footer{background:var(--hero2);color:#fff;padding:36px 0;font-size:.95rem}
+footer a{color:var(--gold)}
+@media (max-width:600px){.hero{padding:48px 0 60px}body{font-size:17px}}
+</style>
+</head>
+<body>
+<header class="nav"><div class="wrap">
+<a class="brand" href="#top">Spokane Square Dance</a>
+<nav aria-label="Main"><a href="#learn">Learn to Dance</a><a href="#events">Dances</a><a href="#clubs">Clubs</a><a href="#halls">Locations</a><a href="#contact">Contact</a></nav>
+</div></header>
+
+<main id="top">
+<div class="hero"><div class="wrap">
+<h1>Good music. Great friends. Real fun.</h1>
+<p>Square, round, line dancing and clogging across Spokane, the Valley, Coeur d’Alene and North Idaho. Come as you are. No partner and no experience needed.</p>
+<a class="btn" href="#learn">Learn to square dance</a><a class="btn alt" href="#events">See upcoming dances</a>
+</div></div>
+
+<div class="wrap"><div class="next">
+<b>Next lessons begin in January 2027</b>
+<span>Pick a night and a hall that suit you, and show up in the first two weeks. We’ll find you a partner.</span>
+<a href="#learn">See the class schedule →</a>
+</div></div>
+
+<section id="why"><div class="wrap">
+<h2>Why square dance?</h2>
+<p class="lead">It’s a low-pressure night out: no scores, no winners, just music and people moving together. Ages 10 to 100 are welcome, and singles are always welcome too.</p>
+<div class="fs">
+<div class="f"><strong>Fun</strong><span>Laughter in the air, no penalty box</span></div>
+<div class="f"><strong>Friendship</strong><span>All walks of life, one dance floor</span></div>
+<div class="f"><strong>Family</strong><span>Dance together, from 10 to 100</span></div>
+<div class="f"><strong>Focus</strong><span>Like “Simon Says” with music</span></div>
+<div class="f"><strong>Footsteps</strong><span>About 9,000 to 10,000 steps a night</span></div>
+<div class="f"><strong>Frequency</strong><span>Dances most Fridays and Saturdays</span></div>
+</div>
+</div></section>
+
+<section id="learn" class="band"><div class="wrap">
+<h2>Learn to dance</h2>
+<p class="lead">Lessons are sequential, so start at the beginning, usually within the first two weeks of the class. Choose the night and location that work for you. Dress casually and wear comfortable shoes.</p>
+<div class="wide"><table>
+<thead><tr><th>Night</th><th>Class</th><th>Where</th><th>Club</th><th>Cost</th></tr></thead>
+<tbody>
+<tr><td>Mon, from Jan 4<br>7–9 pm</td><td>Round dance basics</td><td>Western Dance Center</td><td>Diamond Squares</td><td>$7 / lesson</td></tr>
+<tr><td>Tue, from Jan 5<br>6:30–8:30 pm</td><td>Beginner / refresher square dance</td><td>North Spokane Dance Center</td><td>Wild Rose Ramblers</td><td>$5 / lesson</td></tr>
+<tr><td>Tue, from Jan 5</td><td>Beginning square dance</td><td>Sandpoint Community Hall, 204 S 1st Ave, Sandpoint, ID</td><td>Hoodoo Valley Hoedowners</td><td>Ask the club</td></tr>
+<tr><td>Wed, January<br>7–8:30 pm</td><td>Beginning square dance (Plus class at 6 pm for strong Mainstream dancers)</td><td>North Spokane Dance Center</td><td>Model T Squares</td><td>$5 / lesson</td></tr>
+<tr><td>Wed, from Jan 20<br>7–8:30 pm</td><td>Beginning square dance</td><td>Western Dance Center</td><td>Star Shooters</td><td>Ask the club</td></tr>
+<tr><td>Thu, from Jan 7<br>7–8:30 pm</td><td>Beginning square dance</td><td>Western Dance Center</td><td>Valley Cross Trailers</td><td>$7 / lesson or $70 for 12 weeks</td></tr>
+<tr><td>Thu, January<br>6:30–8 pm</td><td>Beginning Mainstream square dance</td><td>Harding Family Center, 411 N 15th St, Coeur d’Alene</td><td>Coeurly Qs</td><td>$5 / lesson</td></tr>
+</tbody></table></div>
+<div class="note">Also: Clarkston-area square and round lessons (dates to come) at Twin City Square and Round Dance Center, 2130 5th Ave. Round dance lessons are also planned for Sundays in September. Line dancing (JAMM) and clogging (Heart Beats, Wednesday mornings in Deer Park) run year-round. Dates are being posted, so check back.</div>
+</div></section>
+
+<section id="events"><div class="wrap">
+<h2>Dances &amp; events</h2>
+<p class="lead">Most clubs dance on the same night each month. Dates can shift, so confirm with the club or the flyers before you go.</p>
+<div class="grid">
+<div class="card"><span class="tag">1st Saturday</span><h3>Coeurly Qs &amp; Wild Rose Ramblers</h3><p>Coeur d’Alene and North Spokane Dance Center</p></div>
+<div class="card"><span class="tag">2nd Saturday</span><h3>Diamond Squares</h3><p>Western Dance Center, Spokane Valley</p></div>
+<div class="card"><span class="tag">3rd Saturday</span><h3>Model T Squares</h3><p>North Spokane Dance Center</p></div>
+<div class="card"><span class="tag">4th Saturday</span><h3>Star Shooters</h3><p>Western Dance Center</p></div>
+<div class="card"><span class="tag">5th Saturday</span><h3>Spokane Area Council dance</h3><p>Everyone welcome</p></div>
+<div class="card"><span class="tag">Every Tuesday</span><h3>Octoplus (Plus level)</h3><p>East Spokane Grange</p></div>
+<div class="card"><span class="tag">August</span><h3>Summer Festival &amp; Salmon BBQ</h3><p>Western Dance Center, hosted by the Western Dance Association</p></div>
+</div>
+<div class="note">A live calendar and flyers go here. Add an embedded Google Calendar so every club can post its own dances.</div>
+</div></section>
+
+<section id="clubs" class="band"><div class="wrap">
+<h2>Area clubs</h2>
+<p class="lead">Find a club that dances your style.</p>
+<div class="chips" role="group" aria-label="Filter clubs">
+<button class="chip" data-f="all" aria-pressed="true">All</button>
+<button class="chip" data-f="square" aria-pressed="false">Square</button>
+<button class="chip" data-f="round" aria-pressed="false">Round</button>
+<button class="chip" data-f="line" aria-pressed="false">Line</button>
+<button class="chip" data-f="clog" aria-pressed="false">Clogging</button>
+</div>
+<div class="grid" id="clubGrid"></div>
+<div class="note">Want to reach a club? Email the Council below and we’ll pass your note along.</div>
+</div></section>
+
+<section id="halls"><div class="wrap">
+<h2>Dance locations</h2>
+<div class="grid">
+<div class="card"><h3>Western Dance Center</h3><p>1901 N Sullivan Rd<br>Spokane Valley, WA 99216</p></div>
+<div class="card"><h3>North Spokane Dance Center</h3><p>7424 N Freya St<br>Spokane, WA 99217</p></div>
+<div class="card"><h3>East Spokane Grange</h3><p>1621 N Park Rd<br>Spokane Valley, WA 99212</p></div>
+<div class="card"><h3>Harding Family Center</h3><p>411 N 15th St<br>Coeur d’Alene, ID 83814</p></div>
+<div class="card"><h3>Twin City Square &amp; Round Dance Center</h3><p>2130 5th Ave<br>Clarkston, WA 99403</p></div>
+</div>
+</div></section>
+
+<section id="contact" class="band"><div class="wrap">
+<h2>Say hello</h2>
+<p class="lead">Questions about lessons, clubs or your first night? We’re glad you’re here.</p>
+<p><a class="btn" style="background:var(--red);color:var(--red-ink)" href="mailto:SpokaneSquares@icloud.com">Email the Council</a></p>
+<p class="lead">Welcome! Take a look around. <br>— Kelly &amp; Gary Hoff, Presidents, Spokane Area Council</p>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+<strong>Spokane Area Council, Spokane WA</strong><br>
+Part of the Square &amp; Folk Dance Federation of Washington. Non-competitive and family friendly.
+</div></footer>
+
+<script>
+(function(){
+var clubs=[
+["Coeurly Qs","Mainstream squares","1st Saturday","Harding Family Center, Coeur d’Alene","square"],
+["Wild Rose Ramblers","Square dance","1st Saturday","North Spokane Dance Center","square"],
+["Diamond Squares","Mainstream squares","2nd Saturday","Western Dance Center","square"],
+["Model T Squares","Mainstream squares","3rd Saturday","North Spokane Dance Center","square"],
+["Star Shooters","Mainstream squares","4th Saturday","Western Dance Center","square"],
+["Valley Crosstrailers","Plus (3rd Fri) and Mainstream (4th Fri)","Fridays","Western Dance Center","square"],
+["Octoplus","Plus-level squares","Tuesdays, year-round","East Spokane Grange","square"],
+["Hoodoo Valley Hoedowners","Mainstream squares","Dates vary","Sandpoint, ID","square"],
+["Twin City Twirlers","Mainstream squares and rounds","1st &amp; 3rd Saturdays","Clarkston, WA","square round"],
+["Roundup Workshop","Round dance","Tuesdays","Western Dance Center","round"],
+["Spokane Carousels","Round dance","First three Thursdays","East Spokane Grange","round"],
+["Wag Arounds","Round dance, Phases 2–5","1st Sunday and 2nd Friday","Western Dance Center","round"],
+["JAMM Country Line Dancers","Western line dancing","Mon, Tue and Fri","North Spokane and Western Dance Centers","line"],
+["Heart Beats","Clogging","Wednesday mornings","Deer Park, WA","clog"]
+];
+var grid=document.getElementById("clubGrid");
+function draw(f){
+grid.innerHTML=clubs.filter(function(c){return f==="all"||c[4].split(" ").indexOf(f)>-1}).map(function(c){
+return '<div class="card"><h3>'+c[0]+'</h3><p><b>'+c[1]+'</b></p><p>'+c[2]+'</p><p>'+c[3]+'</p></div>'}).join("");
+}
+draw("all");
+document.querySelectorAll(".chip").forEach(function(b){
+b.addEventListener("click",function(){
+document.querySelectorAll(".chip").forEach(function(x){x.setAttribute("aria-pressed","false")});
+b.setAttribute("aria-pressed","true");draw(b.getAttribute("data-f"));
+});
+});
+})();
+</script>
+</body>
+</html>
