@@ -52,6 +52,7 @@ table{border-collapse:collapse;width:100%;min-width:560px;background:var(--surfa
 th,td{text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);font-size:.97rem;vertical-align:top}
 th{color:var(--muted);font-size:.8rem;text-transform:uppercase;letter-spacing:.05em}
 .band{background:var(--surface);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.cal{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-top:14px}.cal iframe{display:block;width:100%;height:620px;border:0}@media (max-width:600px){.cal iframe{height:520px}}
 .note{background:var(--surface);border-left:6px solid var(--gold);border-radius:8px;padding:14px 18px;color:var(--muted);margin-top:18px;font-size:.97rem}
 footer{background:var(--hero2);color:#fff;padding:36px 0;font-size:.95rem}
 footer a{color:var(--gold)}
@@ -119,7 +120,8 @@ footer a{color:var(--gold)}
 <div class="card"><span class="tag">Every Tuesday</span><h3>Octoplus (Plus level)</h3><p>East Spokane Grange</p></div>
 <div class="card"><span class="tag">August</span><h3>Summer Festival &amp; Salmon BBQ</h3><p>Western Dance Center, hosted by the Western Dance Association</p></div>
 </div>
-<div class="note">A live calendar and flyers go here. Add an embedded Google Calendar so every club can post its own dances.</div>
+<h3 style="margin-top:34px">Dance calendar</h3>
+<div class="cal"><iframe id="calFrame" title="Spokane square and round dance calendar" src="https://calendar.google.com/calendar/embed?src=bkl5112rtolb45263ilrbf8kro%40group.calendar.google.com&amp;ctz=America%2FLos_Angeles&amp;showTitle=0&amp;showPrint=0&amp;color=%237a2fe0" loading="lazy"></iframe></div>
 </div></section>
 
 <section id="clubs" class="band"><div class="wrap">
@@ -178,6 +180,8 @@ var clubs=[
 ["JAMM Country Line Dancers","Western line dancing","Mon, Tue and Fri","North Spokane and Western Dance Centers","line"],
 ["Heart Beats","Clogging","Wednesday mornings","Deer Park, WA","clog"]
 ];
+var cf=document.getElementById("calFrame");
+if(cf&&window.innerWidth<700){cf.src=cf.src+"&mode=AGENDA";}
 var grid=document.getElementById("clubGrid");
 function draw(f){
 grid.innerHTML=clubs.filter(function(c){return f==="all"||c[4].split(" ").indexOf(f)>-1}).map(function(c){
