@@ -122,10 +122,6 @@ footer a{color:var(--gold)}
 .pop.l::before{right:-9px;border-bottom:0;border-left:0}
 .pop.static{position:relative;width:auto;border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none}
 .pop.static::before{display:none}
-.fad{position:fixed;inset:0;z-index:50;background:rgba(10,6,20,.62);display:flex;align-items:flex-start;justify-content:center;padding:calc(env(safe-area-inset-top,0px) + 18px) 12px 18px;overflow:auto}
-.fad[hidden]{display:none}
-.fadbox{position:relative;background:var(--surface);border-radius:20px;max-width:920px;width:100%;padding:46px 12px 12px}
-.fadx{position:absolute;top:8px;right:12px;border:0;background:none;color:var(--ink);font-size:2rem;line-height:1;cursor:pointer;padding:2px 10px}
 .faqgroup{margin-top:30px}.faqgroup h3{font-size:1.25rem;color:var(--red);margin:0 0 .6em}
 details.faq{background:var(--surface);border:1px solid var(--line);border-radius:12px;margin:0 0 10px}
 details.faq summary{cursor:pointer;font-weight:800;padding:14px 46px 14px 16px;list-style:none;position:relative}
@@ -236,8 +232,6 @@ details.faq .ans{padding:0 16px 14px;color:var(--muted)}details.faq .ans p{margi
 </div></section>
 </main>
 
-<div class="fad" id="fadModal" role="dialog" aria-modal="true" aria-label="Find a dance" hidden><div class="fadbox"><button type="button" class="fadx" aria-label="Close">×</button><div id="fadHost"></div></div></div>
-
 <footer><div class="wrap">
 <strong>Spokane Area Council, Spokane WA</strong><br>
 Part of the Square &amp; Folk Dance Federation of Washington. Non-competitive and family friendly.
@@ -284,12 +278,11 @@ pinsG.querySelectorAll(".pin").forEach(function(p){p.classList.toggle("sel",p.ge
 mchips.querySelectorAll(".chip").forEach(function(c){c.setAttribute("aria-pressed",c.getAttribute("data-id")===id?"true":"false");});
 var q=encodeURIComponent((h.name+", "+h.addr+", "+h.city).replace("&amp;","&"));
 pop.setAttribute("aria-label",h.name.replace("&amp;","&"));
-pop.innerHTML='<button type="button" class="popx" aria-label="Close">×</button><div class="popin"><h3>'+h.name+'</h3><p>'+h.addr+'<br>'+h.city+'</p>'+(h.note?'<p>'+h.note+'</p>':'')+'<p><a href="https://www.google.com/maps/search/?api=1&amp;query='+q+'" target="_blank" rel="noopener">Get directions</a></p><p><a href="#find-a-dance" class="findlink">Find a dance</a></p></div>';
+pop.innerHTML='<button type="button" class="popx" aria-label="Close">×</button><div class="popin"><h3>'+h.name+'</h3><p>'+h.addr+'<br>'+h.city+'</p>'+(h.note?'<p>'+h.note+'</p>':'')+'<p><a href="https://www.google.com/maps/search/?api=1&amp;query='+q+'" target="_blank" rel="noopener">Get directions</a></p><p><a href="find-a-dance.html?near='+encodeURIComponent(h.city.replace(/\s\d{5}$/,""))+'" class="findlink">Find a dance</a></p></div>';
 pop.hidden=false;
 // keep the close button outside the scrolling area
 var x=pop.querySelector(".popx"),inner=pop.querySelector(".popin");pop.insertBefore(inner,x);pop.appendChild(x);
 place();
-pop.querySelector(".findlink").addEventListener("click",function(e){e.preventDefault();e.stopPropagation();openFad(h);});
 if(focus)pop.focus();
 }
 function closeHall(back){
@@ -305,20 +298,7 @@ pinsG.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){va
 mchips.addEventListener("click",function(e){var c=e.target.closest(".chip");if(c){e.stopPropagation();openHall(c.getAttribute("data-id"),false);}});
 pop.addEventListener("click",function(e){e.stopPropagation();if(e.target.closest(".popx"))closeHall(true);});
 document.addEventListener("click",function(){closeHall(false);});
-var fad=document.getElementById("fadModal"),fadHost=document.getElementById("fadHost");
-function openFad(h){
-var near=h.city.replace(/\s\d{5}$/,"").replace("\u2019","'");
-fadHost.innerHTML="";
-var sc=document.createElement("script");
-sc.src="https://www.squaredancetech.com/find-a-dance/embed.js";sc.async=true;
-sc.setAttribute("data-near",near);sc.setAttribute("data-mi","50");sc.setAttribute("data-accent","#7a2fe0");
-fadHost.appendChild(sc);
-fad.hidden=false;document.body.style.overflow="hidden";
-fad.querySelector(".fadx").focus();
-}
-function closeFad(){if(fad.hidden)return false;fad.hidden=true;fadHost.innerHTML="";document.body.style.overflow="";return true;}
-fad.addEventListener("click",function(e){if(e.target===fad||e.target.closest(".fadx"))closeFad();});
-document.addEventListener("keydown",function(e){if(e.key==="Escape"){if(!closeFad())closeHall(true);}});
+document.addEventListener("keydown",function(e){if(e.key==="Escape")closeHall(true);});
 window.addEventListener("resize",place);
 }
 })();
