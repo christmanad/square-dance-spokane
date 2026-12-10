@@ -83,6 +83,7 @@ footer a{color:var(--gold)}
 <section id="finder"><div class="wrap">
 <h1 style="font-size:clamp(1.9rem,5vw,2.6rem)">Find a dance</h1>
 <p class="lead">Search for square dance clubs and dances near you. <span id="fadNear"></span></p>
+<p class="lead" id="fadPriv" style="font-size:.9rem;margin-top:-.4em">If you allow it, your location is used only to start the search near you. It’s sent to a free lookup service to find your town, and this site doesn’t store it.</p>
 <div id="fadHost"></div>
 <noscript><p>This search needs JavaScript. You can also visit <a href="https://www.squaredancetech.com/find-a-dance/">Square Dance Tech</a> directly.</p></noscript>
 <p style="margin-top:22px"><a href="index.html#halls">← Back to the locations map</a></p>
@@ -97,14 +98,42 @@ Part of the Square &amp; Folk Dance Federation of Washington. Non-competitive an
 <script>
 (function(){
 var nl=document.getElementById("navLogo");if(nl){var fl=document.createElement("link");fl.rel="icon";fl.href=nl.src;document.head.appendChild(fl);}
-var near="Spokane, WA";
-try{var p=new URLSearchParams(location.search).get("near");if(p&&p.length<=80)near=p.replace(/\u2019/g,"'");}catch(e){}
-var nr=document.getElementById("fadNear");if(nr)nr.textContent="Showing results near "+near+".";
-var host=document.getElementById("fadHost");
-if(host){var sc=document.createElement("script");
+var DEFAULT="Spokane, WA";
+var host=document.getElementById("fadHost"),status=document.getElementById("fadNear"),priv=document.getElementById("fadPriv");
+var loaded=false;
+function say(t){if(status)status.textContent=t;}
+function load(near,msg){
+if(loaded||!host)return;loaded=true;
+if(priv&&msg!=="geo")priv.hidden=true;
+say(msg==="geo"?"Showing results near "+near+".":msg==="param"?"Showing results near "+near+".":"Showing results near "+near+". You can change the location in the search box below.");
+var sc=document.createElement("script");
 sc.src="https://www.squaredancetech.com/find-a-dance/embed.js";sc.async=true;
 sc.setAttribute("data-near",near);sc.setAttribute("data-mi","50");sc.setAttribute("data-accent","#7a2fe0");
-host.appendChild(sc);}
+host.appendChild(sc);
+}
+var asked="";
+try{asked=(new URLSearchParams(location.search).get("near")||"");}catch(e){}
+asked=asked.replace(/\u2019/g,"'");
+if(asked&&asked.length<=80){load(asked,"param");}
+else if(!navigator.geolocation){load(DEFAULT,"default");}
+else{
+say("Finding dances near you\u2026 your browser may ask permission to use your location.");
+var guard=setTimeout(function(){load(DEFAULT,"default");},15000);
+navigator.geolocation.getCurrentPosition(function(pos){
+var lat=pos.coords.latitude.toFixed(3),lon=pos.coords.longitude.toFixed(3);
+var ctl=("AbortController" in window)?new AbortController():null;
+var t=setTimeout(function(){if(ctl)ctl.abort();},6000);
+fetch("https://api.bigdatacloud.net/data/reverse-geocode-client?latitude="+lat+"&longitude="+lon+"&localityLanguage=en",ctl?{signal:ctl.signal}:{})
+.then(function(r){return r.json();})
+.then(function(j){
+var st=((j.principalSubdivisionCode||"").split("-").pop())||j.principalSubdivision||"";
+var place=[j.city||j.locality,st].filter(Boolean).join(", ")||j.postcode||"";
+clearTimeout(t);clearTimeout(guard);
+if(place)load(place,"geo");else load(DEFAULT,"default");
+})
+.catch(function(){clearTimeout(t);clearTimeout(guard);load(DEFAULT,"default");});
+},function(){clearTimeout(guard);load(DEFAULT,"default");},{timeout:10000,maximumAge:600000});
+}
 })();
 </script>
 </body>
