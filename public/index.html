@@ -229,6 +229,7 @@ details.faq .ans{padding:0 16px 14px;color:var(--muted)}details.faq .ans p{margi
 <details class="faq"><summary>What is the Spokane Area Council?</summary><div class="ans"><p>The Council is the Spokane-area governing body for local square, round and other folk dance organizations. We’re part of the Square &amp; Folk Dance Federation of Washington, and this site helps you find lessons, dances and clubs.</p></div></details>
 <details class="faq"><summary>I’m a club officer. How do I update my club’s information?</summary><div class="ans"><p>Use the <a href="https://docs.google.com/forms/d/e/1FAIpQLSdQ4cHPLREiyDb14P-0r4OjpcT9q-kTAOEWSEok01WiquVGaw/viewform?usp=header" target="_blank" rel="noopener">club officer update form</a>.</p></div></details>
 </div>
+<p style="margin-top:34px;text-align:center"><a class="btn" style="background:var(--red);color:var(--red-ink);margin:0" href="learn.html">Learn to square dance</a></p>
 </div></section>
 </main>
 
@@ -278,7 +279,7 @@ pinsG.querySelectorAll(".pin").forEach(function(p){p.classList.toggle("sel",p.ge
 mchips.querySelectorAll(".chip").forEach(function(c){c.setAttribute("aria-pressed",c.getAttribute("data-id")===id?"true":"false");});
 var q=encodeURIComponent((h.name+", "+h.addr+", "+h.city).replace("&amp;","&"));
 pop.setAttribute("aria-label",h.name.replace("&amp;","&"));
-pop.innerHTML='<button type="button" class="popx" aria-label="Close">×</button><div class="popin"><h3>'+h.name+'</h3><p>'+h.addr+'<br>'+h.city+'</p>'+(h.note?'<p>'+h.note+'</p>':'')+'<p><a href="https://www.google.com/maps/search/?api=1&amp;query='+q+'" target="_blank" rel="noopener">Get directions</a></p><p><a href="https://www.squaredancetech.com/find-a-dance/" target="_blank" rel="noopener" class="findlink">Find a dance</a></p></div>';
+pop.innerHTML='<button type="button" class="popx" aria-label="Close">×</button><div class="popin"><h3>'+h.name+'</h3><p>'+h.addr+'<br>'+h.city+'</p>'+(h.note?'<p>'+h.note+'</p>':'')+'<p><a href="https://www.google.com/maps/search/?api=1&amp;query='+q+'" target="_blank" rel="noopener">Get directions</a></p><p><a href="find-a-dance.html" target="_blank" rel="noopener" class="findlink">Find a dance</a></p></div>';
 pop.hidden=false;
 // keep the close button outside the scrolling area
 var x=pop.querySelector(".popx"),inner=pop.querySelector(".popin");pop.insertBefore(inner,x);pop.appendChild(x);
