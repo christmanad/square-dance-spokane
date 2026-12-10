@@ -221,7 +221,7 @@ details.faq .ans{padding:0 16px 14px;color:var(--muted)}details.faq .ans p{margi
 <div class="faqgroup"><h3>Dances &amp; clubs</h3>
 <details class="faq"><summary>What’s the difference between square, round and line dancing, and clogging?</summary><div class="ans"><p><b>Square dancing</b> is danced in groups of four couples, with a caller telling you which moves to do. <b>Round dancing</b> is partner dancing to choreographed routines announced by a cuer. <b>Line dancing</b> is done solo, in rows, repeating a pattern of steps. <b>Clogging</b> is a lively style that focuses on rhythmic footwork.</p></div></details>
 <details class="faq"><summary>Where and when are dances held?</summary><div class="ans"><p>Each club has its own dance night, usually on the same night each month. Check the calendar in <a href="dances.html">Dances &amp; events</a>, and confirm with the club before you go, since dates can shift.</p></div></details>
-<details class="faq"><summary>How do I find a club near me?</summary><div class="ans"><p>Browse the <a href="clubs.html">Area Clubs</a> page, or use the <a href="#halls">locations map</a> and click a pin, then <b>Find a dance</b>, to search near any hall.</p></div></details>
+<details class="faq"><summary>How do I find a club near me?</summary><div class="ans"><p>Browse the <a href="clubs.html">Area Clubs</a> page, or use the <a href="#halls">locations map</a>, then click <b>Find a dance</b> in any pin’s pop-up to search for clubs near you.</p></div></details>
 <details class="faq"><summary>What is the Fifth Saturday dance?</summary><div class="ans"><p>In months with five Saturdays, the Spokane Area Council hosts a dance that everyone is welcome to attend.</p></div></details>
 <details class="faq"><summary>What is the Summer Festival &amp; Salmon BBQ?</summary><div class="ans"><p>It’s an August event at the Western Dance Center, hosted by the Western Dance Association.</p></div></details>
 </div>
@@ -278,7 +278,7 @@ pinsG.querySelectorAll(".pin").forEach(function(p){p.classList.toggle("sel",p.ge
 mchips.querySelectorAll(".chip").forEach(function(c){c.setAttribute("aria-pressed",c.getAttribute("data-id")===id?"true":"false");});
 var q=encodeURIComponent((h.name+", "+h.addr+", "+h.city).replace("&amp;","&"));
 pop.setAttribute("aria-label",h.name.replace("&amp;","&"));
-pop.innerHTML='<button type="button" class="popx" aria-label="Close">×</button><div class="popin"><h3>'+h.name+'</h3><p>'+h.addr+'<br>'+h.city+'</p>'+(h.note?'<p>'+h.note+'</p>':'')+'<p><a href="https://www.google.com/maps/search/?api=1&amp;query='+q+'" target="_blank" rel="noopener">Get directions</a></p><p><a href="find-a-dance.html?near='+encodeURIComponent(h.city.replace(/\s\d{5}$/,""))+'" class="findlink">Find a dance</a></p></div>';
+pop.innerHTML='<button type="button" class="popx" aria-label="Close">×</button><div class="popin"><h3>'+h.name+'</h3><p>'+h.addr+'<br>'+h.city+'</p>'+(h.note?'<p>'+h.note+'</p>':'')+'<p><a href="https://www.google.com/maps/search/?api=1&amp;query='+q+'" target="_blank" rel="noopener">Get directions</a></p><p><a href="https://www.squaredancetech.com/find-a-dance/" target="_blank" rel="noopener" class="findlink">Find a dance</a></p></div>';
 pop.hidden=false;
 // keep the close button outside the scrolling area
 var x=pop.querySelector(".popx"),inner=pop.querySelector(".popin");pop.insertBefore(inner,x);pop.appendChild(x);
