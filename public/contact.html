@@ -152,34 +152,30 @@ Part of the Square &amp; Folk Dance Federation of Washington. Non-competitive an
 <script>
 (function(){
 var nl=document.getElementById("navLogo");if(nl){var fl=document.createElement("link");fl.rel="icon";fl.href=nl.src;document.head.appendChild(fl);}
-/* Messages go to the first address; the others get a copy. */
-var EMAILS=["adam.christman91@gmail.com","dancerjulia62@yahoo.com"];
+var KEY="e7cfe056-ad64-46b8-9378-041cbfec7d97";
 var f=document.getElementById("contactForm"),m=document.getElementById("formMsg"),btn=document.getElementById("sendBtn");
 function say(t,ok){m.textContent=t;m.className=ok?"ok":"";}
+function fail(why){try{console.log("contact form:",why);}catch(x){}
+say("Sorry, we could not send your message right now. Please try again in a moment, or email adam.christman91@gmail.com directly.");btn.disabled=false;}
 f.addEventListener("submit",function(e){
 e.preventDefault();
 var v=function(id){return document.getElementById(id).value.trim();};
 if(!v("fn")||!v("ln")||!v("em")||!v("msg")){say("Please fill in your name, email and message.");return;}
 if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v("em"))){say("Please check your email address.");return;}
 if(v("hpf")){say("Thank you! Your message was sent.",true);f.reset();return;}
-btn.disabled=true;say("Sending\u2026");
-var data={
-_subject:"Website message: "+v("topic")+" ("+v("fn")+" "+v("ln")+")",
-_template:"table",_captcha:"false",_cc:EMAILS.slice(1).join(","),
-Topic:v("topic"),Name:v("fn")+" "+v("ln"),email:v("em"),Phone:v("ph")||"(not given)",Message:v("msg")
-};
+btn.disabled=true;say("Sending\u2026 please wait a moment.");
+var data={access_key:KEY,subject:"Website message: "+v("topic")+" ("+v("fn")+" "+v("ln")+")",from_name:"Spokane Dance Website",
+name:v("fn")+" "+v("ln"),email:v("em"),topic:v("topic"),phone:v("ph")||"(not given)",message:v("msg")};
 var done=false,ctl=("AbortController" in window)?new AbortController():null;
-var timer=setTimeout(function(){if(done)return;done=true;if(ctl)ctl.abort();fail("timeout");},20000);
-function fail(why){try{console.log("contact form:",why);}catch(x){}
-say("Sorry, we could not send your message right now. Please email "+EMAILS.join(" or ")+" directly.");btn.disabled=false;}
-fetch("https://formsubmit.co/ajax/"+EMAILS[0],{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify(data),signal:ctl?ctl.signal:undefined})
+var timer=setTimeout(function(){if(done)return;done=true;if(ctl)ctl.abort();fail("timeout");},45000);
+fetch("https://api.web3forms.com/submit",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify(data),signal:ctl?ctl.signal:undefined})
 .then(function(r){return r.text().then(function(t){var j={};try{j=JSON.parse(t);}catch(x){}return{ok:r.ok,j:j,t:t};});})
 .then(function(x){
 if(done)return;done=true;clearTimeout(timer);
-if(x.ok&&String(x.j.success)==="true"){say("Thank you! Your message was sent. We will write back soon.",true);f.reset();btn.disabled=false;}
+if(x.ok&&x.j.success===true){say("Thank you! Your message was sent. We will write back soon.",true);f.reset();btn.disabled=false;}
 else{fail(x.j.message||x.t.slice(0,200));}
 })
-.catch(function(e){if(done)return;done=true;clearTimeout(timer);fail(String(e));});
+.catch(function(err){if(done)return;done=true;clearTimeout(timer);fail(String(err));});
 });
 })();
 </script>
