@@ -100,7 +100,7 @@ iframe,img{max-width:100%}
 .clublist li{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.5fr) minmax(0,1fr) minmax(0,1.6fr);gap:6px 20px;align-items:baseline;padding:16px 22px;border-bottom:1px solid var(--line)}
 .clublist li:last-child{border-bottom:0}
 .clublist h3{font-size:1.2rem;margin:0}
-.clublist .what{font-weight:700}.clublist .when{color:var(--red);font-weight:800}.clublist .where{color:var(--muted)}
+.clublist .what{font-weight:700}.clublist .when{color:var(--red);font-weight:800}.clublist .where{color:var(--muted)}.clublist .where a{color:var(--red);font-weight:700}
 @media (max-width:760px){.clublist li{grid-template-columns:1fr;gap:2px;padding:14px 18px}.clublist h3{margin-bottom:2px}}
 .sub{margin-top:56px}
 .mapwrap{display:grid;gap:18px;grid-template-columns:minmax(0,1.7fr) minmax(260px,1fr);align-items:start}
@@ -231,10 +231,24 @@ var clubs=[
 ["JAMM Country Line Dancers","Western line dancing","Mon, Tue and Fri","North Spokane and Western Dance Centers","line"],
 ["Heart Beats","Clogging","Wednesday mornings","Deer Park, WA","clog"]
 ];
+var DIR="https://www.google.com/maps/dir/?api=1&destination=";
+var WDC="Western Dance Center, 1901 N Sullivan Rd, Spokane Valley, WA 99216",NSDC="North Spokane Dance Center, 7424 N Freya St, Spokane, WA 99217";
+var places={
+"Harding Family Center, Coeur d\u2019Alene":[["Harding Family Center, Coeur d\u2019Alene","Harding Family Center, 411 N 15th St, Coeur d'Alene, ID 83814"]],
+"North Spokane Dance Center":[["North Spokane Dance Center",NSDC]],
+"Western Dance Center":[["Western Dance Center",WDC]],
+"East Spokane Grange":[["East Spokane Grange","East Spokane Grange, 1621 N Park Rd, Spokane Valley, WA 99212"]],
+"Sandpoint, ID":[["Sandpoint, ID","Sandpoint Community Hall, 204 S 1st Ave, Sandpoint, ID"]],
+"Clarkston, WA":[["Clarkston, WA","Twin City Square & Round Dance Center, 2130 5th Ave, Clarkston, WA 99403"]],
+"Deer Park, WA":[["Deer Park, WA","Deer Park, WA"]],
+"North Spokane and Western Dance Centers":[["North Spokane",NSDC],[" and ",null],["Western Dance Centers",WDC]]
+};
+function lnk(t,q){return '<a href="'+DIR+encodeURIComponent(q)+'" target="_blank" rel="noopener" title="Get directions" aria-label="Get directions to '+t.replace(/"/g,"")+' (opens in a new tab)">'+t+'</a>';}
+function whereHtml(w){var p=places[w];if(!p)return w;return p.map(function(x){return x[1]?lnk(x[0],x[1]):x[0];}).join("");}
 var grid=document.getElementById("clubGrid");
 function draw(f){
 grid.innerHTML=clubs.filter(function(c){return f==="all"||c[4].split(" ").indexOf(f)>-1}).map(function(c){
-return '<li><h3>'+c[0]+'</h3><span class="what">'+c[1]+' <span class="when">&middot; '+c[2]+'</span></span><span class="where">'+c[3]+'</span></li>'}).join("");
+return '<li><h3>'+c[0]+'</h3><span class="what">'+c[1]+' <span class="when">&middot; '+c[2]+'</span></span><span class="where">'+whereHtml(c[3])+'</span></li>'}).join("");
 }
 draw("all");
 document.querySelectorAll("#clubChips .chip").forEach(function(b){
