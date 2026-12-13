@@ -191,6 +191,20 @@ footer.foot::before{content:"";position:absolute;left:0;right:0;top:-27px;height
 .lbx{position:absolute;top:12px;right:16px;width:46px;height:46px;border-radius:50%;border:0;background:#fff;color:#4a1fb0;font-size:2rem;line-height:1;cursor:pointer}
 @media (min-width:1121px){.nav .wrap{max-width:1360px}.nav nav{gap:4px 12px}.nav nav a{font-size:.93rem}}
 .skip{position:absolute;left:-9999px;top:8px;z-index:1000;background:#fff;color:#4a1fb0;padding:10px 18px;border-radius:10px;font-weight:800;text-decoration:none;box-shadow:0 6px 18px rgba(0,0,0,.3)}.skip:focus{left:12px}
+.sform{background:var(--surface);border:2px solid var(--line);border-radius:18px;padding:6px 24px 24px;max-width:720px;box-shadow:0 10px 26px -14px rgba(74,31,176,.4);margin-top:18px}
+.sform label{display:block;font-weight:800;margin:16px 0 4px}
+.sform label small{font-weight:600;color:var(--muted)}
+.sform input,.sform select,.sform textarea{width:100%;font:inherit;padding:12px 14px;border:2px solid #a58bdc;border-radius:12px;background:var(--bg);color:var(--ink)}
+.sform input:focus,.sform select:focus,.sform textarea:focus{outline:3px solid #b99bf5;border-color:var(--red)}
+.srow{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+@media(max-width:560px){.srow{grid-template-columns:1fr}.sform{padding:2px 16px 20px}}
+.sbtn{font:inherit;font-weight:800;cursor:pointer;border:0;border-radius:999px;padding:14px 30px;background:var(--red);color:var(--red-ink);font-size:1.05rem}
+.sbtn:disabled{opacity:.55;cursor:wait}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.ts{margin-top:16px}
+.smsg{margin-top:16px;padding:12px 14px;border-radius:12px;font-weight:700}
+.smsg.ok{background:#e3f7ea;color:#0d5a2a}.smsg.err{background:#fde8ec;color:#8a1030}
+#submit h2{font-size:clamp(1.5rem,4vw,2rem);margin:0 0 8px}
 </style>
 </head>
 <body>
@@ -212,7 +226,36 @@ footer.foot::before{content:"";position:absolute;left:0;right:0;top:-27px;height
 <h2>Flyers are on the way</h2>
 <p>We are gathering flyers from the clubs. Check back soon, or check the <a href="dances.html">dance calendar</a> and <a href="events.html">special events</a> in the meantime.</p>
 </div>
-<div class="note">Have a flyer to share? <a href="contact.html">Contact us</a> and send it so we can add it here.</div>
+<div class="note">Have a flyer to share? <a href="#submit"><b>Send it in with the form below</b></a>.</div>
+</div></section>
+<section id="submit"><div class="wrap">
+<h2>Send us a flyer</h2>
+<p class="lead">Hosting a dance, lesson or special event? Send your flyer and a Council volunteer will look it over and post it here. Flyers come down by themselves the day after the event.</p>
+<form class="sform" id="sf" novalidate>
+<label for="s_title">Event name <small>(for example, Summer Festival &amp; Salmon BBQ)</small></label>
+<input id="s_title" name="title" maxlength="80" required>
+<div class="srow">
+<div><label for="s_type">Type</label>
+<select id="s_type" name="type"><option>Dance</option><option>Lessons</option><option>Special event</option></select></div>
+<div><label for="s_date">Event date</label><input id="s_date" name="date" type="date" required></div>
+</div>
+<label for="s_end">Last day <small>(only if the event lasts more than one day)</small></label>
+<input id="s_end" name="end" type="date">
+<label for="s_where">Where <small>(optional)</small></label>
+<input id="s_where" name="where" maxlength="100" placeholder="Western Dance Center">
+<label for="s_file">Flyer picture or PDF <small>(under 5 MB)</small></label>
+<input id="s_file" type="file" accept="image/*,application/pdf" required>
+<div class="srow">
+<div><label for="s_name">Your name</label><input id="s_name" name="name" maxlength="80" autocomplete="name" required></div>
+<div><label for="s_email">Your email <small>(only the Council sees it)</small></label><input id="s_email" name="email" type="email" maxlength="120" autocomplete="email" required></div>
+</div>
+<label for="s_note">Anything we should know? <small>(optional)</small></label>
+<textarea id="s_note" name="note" rows="3" maxlength="300"></textarea>
+<div class="hp" aria-hidden="true"><label>Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label></div>
+<div id="ts" class="ts"></div>
+<p style="margin:20px 0 0"><button class="sbtn" id="s_go" type="submit">Send flyer</button></p>
+<div class="smsg" id="s_msg" role="status" hidden></div>
+</form>
 </div></section>
 <div class="lb" id="lb" hidden role="dialog" aria-modal="true" aria-label="Flyer">
 <button type="button" class="lbx" id="lbX" aria-label="Close">&times;</button>
@@ -307,6 +350,69 @@ n.addEventListener("click",function(e){if(e.target.closest("a"))set(false);});
 document.addEventListener("click",function(e){if(!n.contains(e.target))set(false);});
 document.addEventListener("keydown",function(e){if(e.key==="Escape"&&n.classList.contains("open")){set(false);b.focus();}});
 window.addEventListener("resize",function(){if(window.innerWidth>760)set(false);});
+
+/* ---- "Send us a flyer" form ---- */
+var sf=document.getElementById("sf");
+if(sf){
+var sMsg=document.getElementById("s_msg"),sGo=document.getElementById("s_go");
+var sToday=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Los_Angeles",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+["s_date","s_end"].forEach(function(i){document.getElementById(i).min=sToday;});
+function say(t,c){sMsg.hidden=false;sMsg.className="smsg "+c;sMsg.textContent=t;}
+var PDFJS="https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/build/";
+function pdfToPicture(file){
+return import(PDFJS+"pdf.min.mjs").then(function(lib){
+return fetch(PDFJS+"pdf.worker.min.mjs").then(function(r){if(!r.ok)throw new Error("worker");return r.text();}).then(function(code){
+lib.GlobalWorkerOptions.workerSrc=URL.createObjectURL(new Blob([code],{type:"text/javascript"}));
+return file.arrayBuffer();
+}).then(function(buf){return lib.getDocument({data:buf}).promise;}).then(function(doc){return doc.getPage(1);}).then(function(page){
+var v1=page.getViewport({scale:1}),sc=Math.min(3,1600/Math.max(v1.width,v1.height)),vp=page.getViewport({scale:sc});
+var c=document.createElement("canvas");c.width=Math.round(vp.width);c.height=Math.round(vp.height);
+var x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);
+return page.render({canvasContext:x,viewport:vp}).promise.then(function(){
+return new Promise(function(res,rej){c.toBlob(function(b){b?res(new File([b],"flyer.jpg",{type:"image/jpeg"})):rej(new Error("blob"));},"image/jpeg",0.88);});
+});
+});
+});
+}
+function shrink(file){
+return new Promise(function(res){
+if(!/^image\/(jpeg|png|webp)$/.test(file.type)||(file.size<1400000)){res(file);return;}
+var img=new Image(),u=URL.createObjectURL(file);
+img.onload=function(){
+var max=1800,sc=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement("canvas");
+c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);
+var x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);
+c.toBlob(function(b){URL.revokeObjectURL(u);res(b&&b.size<file.size?new File([b],"flyer.jpg",{type:"image/jpeg"}):file);},"image/jpeg",0.86);
+};
+img.onerror=function(){URL.revokeObjectURL(u);res(file);};
+img.src=u;
+});
+}
+/* optional "I'm not a robot" box, only shown once it has been set up in Cloudflare */
+fetch("/api/config").then(function(r){return r.json();}).then(function(c){
+if(!c||!c.turnstile)return;
+var t=document.createElement("script");t.src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";t.async=true;
+t.onload=function(){try{window.turnstile.render("#ts",{sitekey:c.turnstile});}catch(e){}};
+document.head.appendChild(t);
+}).catch(function(){});
+sf.addEventListener("submit",function(e){
+e.preventDefault();
+var f=document.getElementById("s_file").files[0];
+if(!sf.checkValidity()){sf.reportValidity();return;}
+if(!f){say("Please choose your flyer picture or PDF.","err");return;}
+if(f.size>5*1024*1024&&f.type==="application/pdf"){say("That PDF is over 5 MB. Please send a smaller file.","err");return;}
+sGo.disabled=true;sGo.textContent="Sending...";sMsg.hidden=true;
+(f.type==="application/pdf"?pdfToPicture(f).then(function(pv){return {file:f,preview:pv};},function(){return {file:f,preview:null};}):shrink(f).then(function(x){return {file:x,preview:null};})).then(function(o){
+var fd=new FormData(sf);
+fd.set("file",o.file,o.file.name||"flyer");
+if(o.preview)fd.set("preview",o.preview,"preview.jpg");
+return fetch("/api/submit",{method:"POST",body:fd});
+}).then(function(r){return r.json().catch(function(){return {};}).then(function(d){if(!r.ok)throw new Error(d.error||"Something went wrong. Please try again.");return d;});}).then(function(){
+sf.reset();try{if(window.turnstile)window.turnstile.reset();}catch(x){}
+say("Thank you! Your flyer was sent to the Council. A volunteer will look it over, and it will appear on this page once it is approved.","ok");
+}).catch(function(er){say(er.message==="Failed to fetch"?"Could not send the flyer. Please check your connection and try again, or use the Contact page.":er.message,"err");}).then(function(){sGo.disabled=false;sGo.textContent="Send flyer";});
+});
+}
 })();
 </script>
 </body>
