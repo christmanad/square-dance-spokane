@@ -65,6 +65,7 @@ section h2{font-size:clamp(1.7rem,4vw,2.3rem);color:var(--ink)}
 .wide{overflow-x:auto}
 table{border-collapse:collapse;width:100%;min-width:560px;background:var(--surface);border:1px solid var(--line);border-radius:12px}
 th,td{text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);font-size:.97rem;vertical-align:top}
+@media (min-width:761px){td[data-label="Night"],th:first-child{white-space:nowrap}}
 th{color:var(--muted);font-size:.8rem;text-transform:uppercase;letter-spacing:.05em}
 .band{background:var(--surface);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .form{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:22px;margin-top:18px;max-width:680px}.row{display:grid;gap:14px;grid-template-columns:1fr 1fr}@media (max-width:600px){.row{grid-template-columns:1fr}}
