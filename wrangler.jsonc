@@ -1,0 +1,13 @@
+{
+  "name": "square-dance-spokane",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-08",
+  "workers_dev": true,
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS"
+  },
+  "kv_namespaces": [
+    { "binding": "FLYERS", "id": "324e0d35782d49b7aba64ee78e2a7b23" }
+  ]
+}
