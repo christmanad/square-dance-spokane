@@ -1,13 +1,17 @@
-/* Spokane Area Council: flyer upload helper (Cloudflare Worker).
-   - /admin               private upload page (needs the Council password)
+/* Spokane Area Council: flyer helper (Cloudflare Worker).
+   - /admin               private page: upload flyers, approve or reject submitted flyers
    - /api/flyers          list of current flyers, used by the Flyers page
    - /api/flyers/ID/file  one flyer picture or PDF
+   - /api/submit          public "send us a flyer" form (goes to a waiting list first)
+   - every day at 8 pm Spokane time: an email if any flyers are waiting for approval
    Flyers are removed automatically the day after the event.
    All other addresses are served from the public folder as usual. */
 
 const TYPES = ["Dance", "Lessons", "Special event"];
 const FILE_TYPES = { "image/jpeg": 1, "image/png": 1, "image/webp": 1, "image/gif": 1, "application/pdf": 1 };
 const MAX_BYTES = 5 * 1024 * 1024;
+const MAX_PENDING = 40; /* stop taking submissions if this many are waiting */
+const SITE_FALLBACK = "https://square-dance-spokane.adam-christman91.workers.dev";
 const TZ = "America/Los_Angeles";
 
 function json(data, status = 200, extra = {}) {
@@ -56,32 +60,45 @@ async function checkAuth(request, env) {
   return json({ error: "That password is not right." }, 401);
 }
 
-const COLS = "id, title, type, date, end, last, place, ct, prev";
-let tableReady = false;
+const COLS = "id, title, type, date, end, last, place, ct, prev, status, sname, semail, note, created";
+let tableReady = null; /* remembers which database was already prepared */
 async function db(env) {
-  if (!tableReady) {
-    await env.DB.prepare("CREATE TABLE IF NOT EXISTS flyers (id TEXT PRIMARY KEY, title TEXT NOT NULL, type TEXT NOT NULL, date TEXT NOT NULL, end TEXT NOT NULL DEFAULT '', last TEXT NOT NULL, place TEXT NOT NULL DEFAULT '', ct TEXT NOT NULL, prev INTEGER NOT NULL DEFAULT 0, created TEXT NOT NULL)").run();
-    tableReady = true;
+  if (tableReady !== env.DB) {
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS flyers (id TEXT PRIMARY KEY, title TEXT NOT NULL, type TEXT NOT NULL, date TEXT NOT NULL, end TEXT NOT NULL DEFAULT '', last TEXT NOT NULL, place TEXT NOT NULL DEFAULT '', ct TEXT NOT NULL, prev INTEGER NOT NULL DEFAULT 0, created TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'live', sname TEXT NOT NULL DEFAULT '', semail TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '')").run();
+    /* older databases get the new columns added once */
+    const have = ((await env.DB.prepare("PRAGMA table_info(flyers)").all()).results || []).map((c) => c.name);
+    const wanted = { status: "TEXT NOT NULL DEFAULT 'live'", sname: "TEXT NOT NULL DEFAULT ''", semail: "TEXT NOT NULL DEFAULT ''", note: "TEXT NOT NULL DEFAULT ''" };
+    for (const k in wanted) if (have.indexOf(k) < 0) await env.DB.prepare("ALTER TABLE flyers ADD COLUMN " + k + " " + wanted[k]).run();
+    tableReady = env.DB;
   }
   return env.DB;
 }
 
-async function listFlyers(env) {
+async function listFlyers(env, status) {
+  status = status || "live";
   const D = await db(env);
   const today = todayPacific();
   await D.prepare("DELETE FROM flyers WHERE last < ?").bind(today).run(); /* tidy up finished events */
-  const rows = (await D.prepare("SELECT " + COLS + " FROM flyers WHERE last >= ? ORDER BY date ASC, title ASC").bind(today).all()).results || [];
-  return rows.map((m) => ({
-    id: m.id, title: m.title, type: m.type, date: m.date, end: m.end || "", last: m.last,
-    where: m.place || "", pdf: m.ct === "application/pdf", file: "/api/flyers/" + m.id + "/file",
-    preview: m.prev ? "/api/flyers/" + m.id + "/preview" : "",
-    download: "/api/flyers/" + m.id + "/file?download=1",
-  }));
+  const rows = (await D.prepare("SELECT " + COLS + " FROM flyers WHERE last >= ? AND status = ? ORDER BY date ASC, title ASC").bind(today, status).all()).results || [];
+  return rows.map((m) => {
+    const o = {
+      id: m.id, title: m.title, type: m.type, date: m.date, end: m.end || "", last: m.last,
+      where: m.place || "", pdf: m.ct === "application/pdf", file: "/api/flyers/" + m.id + "/file",
+      preview: m.prev ? "/api/flyers/" + m.id + "/preview" : "",
+      download: "/api/flyers/" + m.id + "/file?download=1",
+    };
+    if (status === "pending") { o.name = m.sname; o.email = m.semail; o.note = m.note; o.sent = m.created; }
+    return o;
+  });
 }
 
-async function addFlyer(request, env) {
-  let form;
-  try { form = await request.formData(); } catch (e) { return json({ error: "Could not read the form." }, 400); }
+async function countPending(env) {
+  const D = await db(env);
+  const r = await D.prepare("SELECT COUNT(*) AS n FROM flyers WHERE status = 'pending' AND last >= ?").bind(todayPacific()).first();
+  return (r && r.n) || 0;
+}
+
+async function saveFlyer(form, env, status) {
   const title = String(form.get("title") || "").trim().slice(0, 80);
   const type = String(form.get("type") || "");
   const date = String(form.get("date") || "");
@@ -98,6 +115,15 @@ async function addFlyer(request, env) {
   if (!file || typeof file === "string" || !file.size) return json({ error: "Please choose a flyer picture or PDF." }, 400);
   if (!FILE_TYPES[file.type]) return json({ error: "The flyer must be a picture (JPG, PNG) or a PDF." }, 400);
   if (file.size > MAX_BYTES) return json({ error: "That file is over 5 MB. Try a smaller picture." }, 400);
+  let sname = "", semail = "", note = "";
+  if (status === "pending") {
+    sname = String(form.get("name") || "").trim().slice(0, 80);
+    semail = String(form.get("email") || "").trim().slice(0, 120);
+    note = String(form.get("note") || "").trim().slice(0, 300);
+    if (!sname) return json({ error: "Please type your name." }, 400);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(semail)) return json({ error: "Please type a good email address so we can reach you." }, 400);
+    if ((await countPending(env)) >= MAX_PENDING) return json({ error: "Many flyers are waiting for review right now. Please try again in a few days." }, 429);
+  }
   const id = crypto.randomUUID().replace(/-/g, "").slice(0, 10);
   const hasPrev = file.type === "application/pdf" && preview && typeof preview !== "string" && preview.size > 0 && preview.size <= 3 * 1024 * 1024 && preview.type === "image/jpeg";
   const exp = expiryFor(last);
@@ -105,8 +131,8 @@ async function addFlyer(request, env) {
   if (hasPrev) await env.FLYERS.put("v:" + id, await preview.arrayBuffer(), { expiration: exp });
   await env.FLYERS.put("f:" + id, await file.arrayBuffer(), { expiration: exp });
   try {
-    await D.prepare("INSERT INTO flyers (id, title, type, date, end, last, place, ct, prev, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-      .bind(id, title, type, date, end, last, where, file.type, hasPrev ? 1 : 0, new Date().toISOString()).run();
+    await D.prepare("INSERT INTO flyers (id, title, type, date, end, last, place, ct, prev, created, status, sname, semail, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+      .bind(id, title, type, date, end, last, where, file.type, hasPrev ? 1 : 0, new Date().toISOString(), status, sname, semail, note).run();
   } catch (e) {
     await env.FLYERS.delete("f:" + id); await env.FLYERS.delete("v:" + id);
     return json({ error: "Could not save the flyer. Please try again." }, 500);
@@ -114,19 +140,79 @@ async function addFlyer(request, env) {
   return json({ ok: true, id });
 }
 
+async function addFlyer(request, env) {
+  let form;
+  try { form = await request.formData(); } catch (e) { return json({ error: "Could not read the form." }, 400); }
+  return saveFlyer(form, env, "live");
+}
+
+/* the public "send us a flyer" form: flyers wait for approval before anyone can see them */
+async function submitFlyer(request, env) {
+  if (Number(request.headers.get("content-length") || 0) > 9 * 1024 * 1024) return json({ error: "That file is over 5 MB. Try a smaller picture." }, 413);
+  let form;
+  try { form = await request.formData(); } catch (e) { return json({ error: "Could not read the form." }, 400); }
+  if (String(form.get("website") || "")) return json({ ok: true }); /* hidden trap field: only robots fill it in */
+  const ip = request.headers.get("cf-connecting-ip") || "unknown";
+  const key = "rl:" + ip + ":" + Math.floor(Date.now() / 3600000);
+  const used = Number(await env.FLYERS.get(key)) || 0;
+  if (used >= 5) return json({ error: "That is a lot of flyers from one device. Please try again in an hour." }, 429);
+  if (env.TURNSTILE_SECRET) {
+    const body = new URLSearchParams({ secret: env.TURNSTILE_SECRET, response: String(form.get("cf-turnstile-response") || ""), remoteip: ip });
+    let ok = false;
+    try {
+      const r = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", body });
+      ok = !!((await r.json()).success);
+    } catch (e) { ok = false; }
+    if (!ok) return json({ error: "Please tick the box that shows you are not a robot, then try again." }, 400);
+  }
+  const res = await saveFlyer(form, env, "pending");
+  if (res.status === 200) await env.FLYERS.put(key, String(used + 1), { expirationTtl: 3600 });
+  return res;
+}
+
+/* ---------- email (through Resend) ---------- */
+async function sendEmail(env, subject, text) {
+  if (!env.RESEND_API_KEY || !env.NOTIFY_EMAIL) throw new Error("Email is not set up yet. Add the secrets RESEND_API_KEY and NOTIFY_EMAIL.");
+  const r = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { authorization: "Bearer " + env.RESEND_API_KEY, "content-type": "application/json" },
+    body: JSON.stringify({ from: "Spokane Council Website <onboarding@resend.dev>", to: [env.NOTIFY_EMAIL], subject, text }),
+  });
+  if (!r.ok) throw new Error("The email service said: " + (await r.text()).slice(0, 300));
+}
+
+function adminLink(env) { return String(env.SITE_URL || SITE_FALLBACK).replace(/\/+$/, "") + "/admin"; }
+
+function pacificHour() {
+  return Number(new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour: "numeric", hourCycle: "h23" }).format(new Date()));
+}
+
+/* runs at 03:00 and 04:00 UTC; only the run that lands on 8 pm Spokane time does anything */
+async function dailyCheck(env) {
+  if (pacificHour() !== 20) return;
+  const n = await countPending(env);
+  if (!n) return; /* nothing waiting: no email */
+  await sendEmail(env,
+    n + (n === 1 ? " flyer is" : " flyers are") + " waiting for approval",
+    "Hello,\n\n" + n + (n === 1 ? " flyer is" : " flyers are") + " waiting for approval on the Spokane Area Council website.\n\n" +
+    "Open the private page, enter the Council password, and tap Approve or Reject:\n" + adminLink(env) + "\n\n" +
+    "You get this email once a day, at 8 pm, and only when something is waiting.");
+}
+
 const EXT = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "application/pdf": "pdf" };
 
-async function sendFile(id, env, kind, download) {
+async function sendFile(id, env, kind, download, admin) {
   if (!/^[a-f0-9]{6,20}$/.test(id)) return new Response("Not found", { status: 404 });
   const D = await db(env);
-  const meta = await D.prepare("SELECT title, ct, last, prev FROM flyers WHERE id = ?").bind(id).first();
+  const meta = await D.prepare("SELECT title, ct, last, prev, status FROM flyers WHERE id = ?").bind(id).first();
   if (!meta || meta.last < todayPacific()) return new Response("Not found", { status: 404 });
+  if (meta.status !== "live" && !admin) return new Response("Not found", { status: 404 }); /* waiting flyers are private */
   let ct = meta.ct;
   const key = kind === "preview" ? "v:" + id : "f:" + id;
   if (kind === "preview") { if (!meta.prev) return new Response("Not found", { status: 404 }); ct = "image/jpeg"; }
   const body = await env.FLYERS.get(key, { type: "arrayBuffer" });
   if (!body) return new Response("Not found", { status: 404 });
-  const headers = { "content-type": ct, "cache-control": "public, max-age=60", "x-content-type-options": "nosniff" };
+  const headers = { "content-type": ct, "cache-control": meta.status === "live" ? "public, max-age=60" : "private, no-store", "x-content-type-options": "nosniff" };
   if (ct !== "application/pdf") headers["content-security-policy"] = "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox";
   if (download) {
     const name = (String(meta.title || "flyer").replace(/[^A-Za-z0-9 _-]/g, "").trim().replace(/\s+/g, "-") || "flyer") + "." + (EXT[ct] || "bin");
@@ -150,15 +236,37 @@ export default {
       return json(await listFlyers(env), 200, { "cache-control": "no-store" });
     }
     let m = path.match(/^\/api\/flyers\/([a-z0-9]+)\/(file|preview)$/);
-    if (m && request.method === "GET") return sendFile(m[1], env, m[2], url.searchParams.get("download") === "1");
+    if (m && request.method === "GET") {
+      const admin = request.headers.get("x-admin-password") ? (await checkAuth(request, env)) === null : false;
+      return sendFile(m[1], env, m[2], url.searchParams.get("download") === "1", admin);
+    }
+    if (path === "/api/config" && request.method === "GET") {
+      return json({ turnstile: env.TURNSTILE_SECRET && env.TURNSTILE_SITEKEY ? env.TURNSTILE_SITEKEY : "" }, 200, { "cache-control": "no-store" });
+    }
+    if (path === "/api/submit" && request.method === "POST") return submitFlyer(request, env);
 
     if (path === "/api/admin/flyers" && request.method === "GET") {
       const bad = await checkAuth(request, env); if (bad) return bad;
-      return json(await listFlyers(env), 200, { "cache-control": "no-store" });
+      return json({ live: await listFlyers(env, "live"), pending: await listFlyers(env, "pending") }, 200, { "cache-control": "no-store" });
     }
     if (path === "/api/admin/flyers" && request.method === "POST") {
       const bad = await checkAuth(request, env); if (bad) return bad;
       return addFlyer(request, env);
+    }
+    m = path.match(/^\/api\/admin\/flyers\/([a-z0-9]+)\/approve$/);
+    if (m && request.method === "POST") {
+      const bad = await checkAuth(request, env); if (bad) return bad;
+      const D = await db(env);
+      await D.prepare("UPDATE flyers SET status = 'live' WHERE id = ? AND status = 'pending'").bind(m[1]).run();
+      return json({ ok: true });
+    }
+    if (path === "/api/admin/test-email" && request.method === "POST") {
+      const bad = await checkAuth(request, env); if (bad) return bad;
+      try {
+        const n = await countPending(env);
+        await sendEmail(env, "Test email from the Council website", "This is a test. Email from the Spokane Area Council website is working.\n\nFlyers waiting for approval right now: " + n + "\n" + adminLink(env));
+      } catch (e) { return json({ error: e.message }, 500); }
+      return json({ ok: true });
     }
     m = path.match(/^\/api\/admin\/flyers\/([a-z0-9]+)$/);
     if (m && request.method === "DELETE") {
@@ -173,13 +281,17 @@ export default {
 
     return env.ASSETS.fetch(request);
   },
+
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(dailyCheck(env).catch((e) => console.error("Daily flyer email failed: " + e.message)));
+  },
 };
 
 const ADMIN_HTML = `<!DOCTYPE html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Flyer upload | Spokane Area Council</title>
+<title>Flyers | Spokane Area Council</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap">
 <style>
 *{box-sizing:border-box}
@@ -209,9 +321,17 @@ button.del{background:#fff;color:#b00020;border:2px solid #f0b5bf;padding:8px 16
 .pdfbox{display:flex;align-items:center;justify-content:center;font-weight:800;color:#4a1fb0;font-size:.8rem}
 .item .t{flex:1;min-width:0}.item b{display:block;overflow-wrap:anywhere}.item span{color:#3a2e52;font-size:.95rem}
 .hint{color:#3a2e52;font-size:.97rem;margin:8px 0 0}
+button.ok{background:#0d7a3a;padding:8px 18px;font-size:.95rem}
+button.small{padding:7px 14px;font-size:.9rem;margin-top:6px}
+.pitem{flex-wrap:wrap;align-items:flex-start}
+.pitem .t span{display:block}
+.pitem .acts{display:flex;flex-direction:column;gap:8px;flex:none}
+.pitem .note{background:#f3eaff;border-radius:10px;padding:8px 12px;margin-top:6px;font-size:.95rem;overflow-wrap:anywhere}
+@media(max-width:560px){.pitem .acts{flex-direction:row;width:100%}.pitem .acts button{flex:1}}
+.badge{display:inline-block;background:#d93b00;color:#fff;border-radius:999px;padding:2px 12px;font-size:1rem;vertical-align:middle;margin-left:6px}
 [hidden]{display:none!important}
 </style></head><body>
-<header><h1>Flyer upload</h1><p>Spokane Area Council. Private page for posting flyers.</p></header>
+<header><h1>Flyers</h1><p>Spokane Area Council. Private page for posting and approving flyers.</p></header>
 <main>
 <section class="card" id="login">
 <h2>Enter the Council password</h2>
@@ -222,6 +342,12 @@ button.del{background:#fff;color:#b00020;border:2px solid #f0b5bf;padding:8px 16
 </section>
 
 <div id="app" hidden>
+<section class="card" id="pendCard" hidden>
+<h2>Waiting for your approval <span class="badge" id="pendN">0</span></h2>
+<div id="pend"></div>
+<p class="hint"><b>Approve</b> puts the flyer on the Flyers page. <b>Reject</b> deletes it. Visitors cannot see these until you approve them.</p>
+</section>
+
 <section class="card">
 <h2>Add a flyer</h2>
 <form id="f">
@@ -250,6 +376,12 @@ button.del{background:#fff;color:#b00020;border:2px solid #f0b5bf;padding:8px 16
 <div id="list"><p class="hint">Loading...</p></div>
 <p class="hint">Tap Delete to take a flyer down early.</p>
 </section>
+<section class="card">
+<h2>Daily email</h2>
+<p class="hint" style="margin-top:0">At 8 pm every day, an email is sent only if flyers are waiting for approval.</p>
+<p style="margin:14px 0 0"><button class="light" id="testmail" type="button">Send me a test email</button></p>
+<div class="msg" id="mailMsg" hidden></div>
+</section>
 <p><button class="light" id="out" type="button">Lock this page</button></p>
 </div>
 </main>
@@ -261,14 +393,24 @@ function show(el,text,cls){el.hidden=false;el.textContent=text;if(cls)el.classNa
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
 function api(path,opts){opts=opts||{};opts.headers=Object.assign({"x-admin-password":pw},opts.headers||{});return fetch(path,opts).then(function(r){return r.json().catch(function(){return {};}).then(function(d){if(!r.ok)throw new Error(d.error||"Something went wrong.");return d;});});}
 function nice(d){var p=d.split("-");return new Date(+p[0],+p[1]-1,+p[2]).toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric",year:"numeric"});}
+function blobUrl(path){return fetch(path,{headers:{"x-admin-password":pw}}).then(function(r){if(!r.ok)throw new Error("x");return r.blob();}).then(function(b){return URL.createObjectURL(b);});}
+function noFlyers(){if(!$("list").querySelector(".item"))$("list").innerHTML='<p class="hint">No flyers yet.</p>';}
+function setPend(){var n=$("pend").querySelectorAll(".pitem").length;$("pendN").textContent=n;$("pendCard").hidden=!n;}
 function load(){
-return api("/api/admin/flyers").then(function(rows){
+return api("/api/admin/flyers").then(function(d){
+var rows=d.live||[],pend=d.pending||[];
 $("login").hidden=true;$("app").hidden=false;
-if(!rows.length){$("list").innerHTML='<p class="hint">No flyers yet.</p>';return;}
+if(!rows.length){$("list").innerHTML='<p class="hint">No flyers yet.</p>';}else{
 $("list").innerHTML=rows.map(function(f){
 var th=(f.pdf&&!f.preview)?'<div class="pdfbox">PDF</div>':'<img src="'+esc(f.preview||f.file)+'" alt="">';
 return '<div class="item">'+th+'<div class="t"><b>'+esc(f.title)+'</b><span>'+esc(f.type)+' &middot; '+nice(f.date)+(f.end?' to '+nice(f.end):'')+'</span></div><button class="del" type="button" data-id="'+esc(f.id)+'" data-t="'+esc(f.title)+'">Delete</button></div>';
+}).join("");}
+$("pend").innerHTML=pend.map(function(f){
+var th=(f.pdf&&!f.preview)?'<div class="pdfbox">PDF</div>':'<img alt="" data-src="'+esc(f.preview||f.file)+'">';
+return '<div class="item pitem" data-id="'+esc(f.id)+'" data-file="'+esc(f.file)+'" data-t="'+esc(f.title)+'">'+th+'<div class="t"><b>'+esc(f.title)+'</b><span>'+esc(f.type)+' &middot; '+nice(f.date)+(f.end?' to '+nice(f.end):'')+'</span>'+(f.where?'<span>Where: '+esc(f.where)+'</span>':'')+'<span>From: '+esc(f.name)+' &middot; <a href="mailto:'+esc(f.email)+'">'+esc(f.email)+'</a></span>'+(f.note?'<div class="note">'+esc(f.note)+'</div>':'')+'<button class="light small view" type="button">View full size</button></div><div class="acts"><button class="ok approve" type="button">Approve</button><button class="del reject" type="button">Reject</button></div></div>';
 }).join("");
+setPend();
+Array.prototype.forEach.call($("pend").querySelectorAll("img[data-src]"),function(im){blobUrl(im.getAttribute("data-src")).then(function(u){im.src=u;}).catch(function(){});});
 });
 }
 function unlock(){
@@ -283,7 +425,28 @@ $("list").addEventListener("click",function(e){
 var b=e.target.closest("button.del");if(!b)return;
 if(!confirm("Delete \\""+b.getAttribute("data-t")+"\\" from the website?"))return;
 b.disabled=true;
-api("/api/admin/flyers/"+b.getAttribute("data-id"),{method:"DELETE"}).then(function(){var row=b.closest(".item");if(row)row.remove();if(!$("list").querySelector(".item"))$("list").innerHTML='<p class="hint">No flyers yet.</p>';}).catch(function(er){alert(er.message);b.disabled=false;});
+api("/api/admin/flyers/"+b.getAttribute("data-id"),{method:"DELETE"}).then(function(){var row=b.closest(".item");if(row)row.remove();noFlyers();}).catch(function(er){alert(er.message);b.disabled=false;});
+});
+$("pend").addEventListener("click",function(e){
+var row=e.target.closest(".pitem");if(!row)return;
+var id=row.getAttribute("data-id"),t=row.getAttribute("data-t");
+if(e.target.closest("button.view")){
+var w=window.open("","_blank");
+blobUrl(row.getAttribute("data-file")).then(function(u){if(w)w.location=u;else location.href=u;}).catch(function(){if(w)w.close();alert("Could not open the file.");});
+return;}
+if(e.target.closest("button.approve")){
+var ab=e.target.closest("button");ab.disabled=true;
+api("/api/admin/flyers/"+id+"/approve",{method:"POST"}).then(function(){return load();}).catch(function(er){alert(er.message);ab.disabled=false;});
+return;}
+if(e.target.closest("button.reject")){
+if(!confirm("Reject and delete \\""+t+"\\"? The sender is not notified."))return;
+var rb=e.target.closest("button");rb.disabled=true;
+api("/api/admin/flyers/"+id,{method:"DELETE"}).then(function(){row.remove();setPend();}).catch(function(er){alert(er.message);rb.disabled=false;});
+}
+});
+$("testmail").addEventListener("click",function(){
+var b=this;b.disabled=true;$("mailMsg").hidden=true;
+api("/api/admin/test-email",{method:"POST"}).then(function(){show($("mailMsg"),"Sent! Check your inbox (and spam folder) for the test email.","ok");}).catch(function(er){show($("mailMsg"),er.message,"err");}).then(function(){b.disabled=false;});
 });
 var PDFJS="https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/build/";
 function pdfToPicture(file){
