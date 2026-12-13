@@ -182,7 +182,12 @@ footer.foot::before{content:"";position:absolute;left:0;right:0;top:-27px;height
 .lb{position:fixed;inset:0;z-index:1000;background:rgba(20,10,40,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:20px}
 .lb[hidden]{display:none}
 .lb img{max-width:min(94vw,900px);max-height:78vh;border-radius:10px;background:#fff;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.lbbtns{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
 .lb .btn{background:#fff;color:#4a1fb0;margin:0}
+.lb .btn.light{background:transparent;color:#fff;border:2px solid #fff}
+.fbody .fdl{margin-top:10px}
+.fbody .fdl a{display:inline-block;font-weight:800;font-size:.92rem;color:var(--red);text-decoration:none;border:2px solid var(--line);border-radius:999px;padding:6px 14px;background:var(--surface)}
+.fbody .fdl a:hover{border-color:var(--red)}
 .lbx{position:absolute;top:12px;right:16px;width:46px;height:46px;border-radius:50%;border:0;background:#fff;color:#4a1fb0;font-size:2rem;line-height:1;cursor:pointer}
 @media (min-width:1121px){.nav .wrap{max-width:1360px}.nav nav{gap:4px 12px}.nav nav a{font-size:.93rem}}
 </style>
@@ -210,7 +215,7 @@ footer.foot::before{content:"";position:absolute;left:0;right:0;top:-27px;height
 <div class="lb" id="lb" hidden role="dialog" aria-modal="true" aria-label="Flyer">
 <button type="button" class="lbx" id="lbX" aria-label="Close">&times;</button>
 <img id="lbImg" alt="">
-<a class="btn" id="lbOpen" href="#" target="_blank" rel="noopener">Open full size</a>
+<div class="lbbtns"><a class="btn" id="lbDl" href="#" download>Download flyer</a><a class="btn light" id="lbOpen" href="#" target="_blank" rel="noopener">Open full size</a></div>
 </div>
 </main>
 
@@ -260,10 +265,12 @@ function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return
 function isImg(f){return /\.(jpe?g|png|webp|gif)$/i.test(f||"");}
 function card(f){
 var el=document.createElement("article");el.className="fcard";
-var thumb=(f.pdf===undefined?isImg(f.file):!f.pdf)
-?'<button type="button" class="fthumb" data-file="'+esc(f.file)+'" data-title="'+esc(f.title)+'" aria-label="View flyer: '+esc(f.title)+'"><img src="'+esc(f.file)+'" alt="Flyer for '+esc(f.title)+'" loading="lazy"></button>'
+var src=f.preview||((f.pdf===undefined?isImg(f.file):!f.pdf)?f.file:"");
+var dl=f.download||f.file;
+var thumb=src
+?'<button type="button" class="fthumb" data-file="'+esc(src)+'" data-open="'+esc(f.file)+'" data-dl="'+esc(dl)+'" data-pdf="'+(f.pdf?"1":"")+'" data-title="'+esc(f.title)+'" aria-label="View flyer: '+esc(f.title)+'"><img src="'+esc(src)+'" alt="Flyer for '+esc(f.title)+'" loading="lazy"></button>'
 :'<a class="fthumb pdf" href="'+esc(f.file)+'" target="_blank" rel="noopener"><span>'+esc(f.title)+'</span><small>Open PDF</small></a>';
-el.innerHTML=thumb+'<div class="fbody">'+(f.type?'<span class="ftype">'+esc(f.type)+'</span>':'')+'<h3>'+esc(f.title)+'</h3>'+(f.when?'<p class="fwhen">'+esc(f.when)+'</p>':'')+(f.where?'<p>'+esc(f.where)+'</p>':'')+'</div>';
+el.innerHTML=thumb+'<div class="fbody">'+(f.type?'<span class="ftype">'+esc(f.type)+'</span>':'')+'<h3>'+esc(f.title)+'</h3>'+(f.when?'<p class="fwhen">'+esc(f.when)+'</p>':'')+(f.where?'<p>'+esc(f.where)+'</p>':'')+'<p class="fdl"><a href="'+esc(dl)+'" download>Download flyer</a></p></div>';
 return el;}
 function show(type){
 grid.innerHTML="";
@@ -283,7 +290,7 @@ show("All");
 }
 fetch("/api/flyers").then(function(r){if(!r.ok)throw 0;return r.json();}).then(start).catch(function(){empty.hidden=false;});
 grid.addEventListener("click",function(e){var b=e.target.closest(".fthumb[data-file]");if(!b)return;
-lastFocus=b;lbImg.src=b.getAttribute("data-file");lbImg.alt="Flyer for "+b.getAttribute("data-title");lbOpen.href=b.getAttribute("data-file");lb.hidden=false;document.getElementById("lbX").focus();});
+lastFocus=b;lbImg.src=b.getAttribute("data-file");lbImg.alt="Flyer for "+b.getAttribute("data-title");lbOpen.href=b.getAttribute("data-open");lbOpen.textContent=b.getAttribute("data-pdf")?"Open PDF":"Open full size";document.getElementById("lbDl").href=b.getAttribute("data-dl");lb.hidden=false;document.getElementById("lbX").focus();});
 function closeLb(){lb.hidden=true;lbImg.removeAttribute("src");if(lastFocus)lastFocus.focus();}
 document.getElementById("lbX").addEventListener("click",closeLb);
 lb.addEventListener("click",function(e){if(e.target===lb)closeLb();});
