@@ -247,6 +247,31 @@ main>section{padding:48px 0}
 .wphoto figcaption b{display:block;font-family:Caveat,"Segoe Script",cursive;font-size:2.3rem;font-weight:700;color:var(--hero2)}
 .wphoto figcaption span{display:block;margin-top:6px;font-size:.78rem;font-weight:800;letter-spacing:.18em;text-transform:uppercase;color:var(--red)}
 @media (max-width:860px){.wphoto{order:-1;width:min(82%,320px)}}
+
+/* ===== Spokane Falls water theme ===== */
+:root{--aqua:#2fb3d6;--aqua-ink:#0b7a99;--wf:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 28' preserveAspectRatio='none'%3E%3Cpath d='M0 14C27-2 53-2 80 14S133 30 160 14V28H0Z'/%3E%3C/svg%3E");--wl:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 28' preserveAspectRatio='none'%3E%3Cpath d='M0 14C27-2 53-2 80 14S133 30 160 14' fill='none' stroke='black' stroke-width='3'/%3E%3C/svg%3E");--rip:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260' viewBox='0 0 260 260' fill='none' stroke='%237a2fe0' stroke-opacity='.08' stroke-width='2'%3E%3Ccircle cx='0' cy='260' r='60'/%3E%3Ccircle cx='0' cy='260' r='110'/%3E%3Ccircle cx='0' cy='260' r='160'/%3E%3Ccircle cx='260' cy='260' r='40'/%3E%3Ccircle cx='260' cy='260' r='90'/%3E%3Ccircle cx='260' cy='260' r='140'/%3E%3C/svg%3E")}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--aqua:#6fd3ec;--aqua-ink:#8fe0f2}}
+:root[data-theme="dark"]{--aqua:#6fd3ec;--aqua-ink:#8fe0f2}
+.ey{display:block;font-weight:800;font-size:.8rem;letter-spacing:.16em;text-transform:uppercase;color:var(--aqua-ink);margin:0 0 6px}
+main section h1,main section h2{position:relative}
+section h1{padding-bottom:20px}
+section h1::after{content:"";position:absolute;left:0;bottom:0;width:120px;height:12px;background:linear-gradient(90deg,var(--red),var(--aqua));-webkit-mask:var(--wl) 0 0/60px 12px repeat-x;mask:var(--wl) 0 0/60px 12px repeat-x}
+footer.foot{position:relative}
+footer.foot::before{content:"";position:absolute;left:0;right:0;top:-27px;height:28px;background:var(--hero2);-webkit-mask:var(--wf) 0 0/160px 28px repeat-x;mask:var(--wf) 0 0/160px 28px repeat-x;pointer-events:none}
+
+/* water theme: home */
+main>section,main>section.band,main>section:last-of-type,main>section:last-of-type.band{border-top:0;border-bottom:0;position:relative;--sb:var(--bg);background-color:var(--sb);background-image:radial-gradient(60% 70% at 0% 100%,rgba(47,179,214,.16),transparent 70%),radial-gradient(50% 60% at 100% 100%,rgba(122,47,224,.10),transparent 70%),var(--rip);background-repeat:no-repeat,no-repeat,repeat}
+main>section.band{--sb:var(--surface)}
+main>section::before,main>section::after{content:"";position:absolute;left:0;right:0;top:-27px;height:28px;pointer-events:none;-webkit-mask-repeat:repeat-x;mask-repeat:repeat-x;-webkit-mask-size:160px 28px;mask-size:160px 28px}
+main>section::before{background:var(--sb);-webkit-mask-image:var(--wf);mask-image:var(--wf)}
+main>section::after{background:linear-gradient(90deg,var(--red),var(--aqua),var(--red));-webkit-mask-image:var(--wl);mask-image:var(--wl)}
+.hero{background:radial-gradient(70% 80% at 12% 115%,rgba(47,179,214,.5),transparent 65%),linear-gradient(135deg,var(--hero1),var(--hero2))}
+.ctr h2{padding-bottom:22px}
+.ctr h2::after{width:120px;height:12px;margin-left:-60px;border-radius:0;background:linear-gradient(90deg,var(--red),var(--aqua));-webkit-mask:var(--wl) 0 0/60px 12px repeat-x;mask:var(--wl) 0 0/60px 12px repeat-x}
+.eyebrow{color:var(--aqua-ink)}
+.eyebrow i{background:linear-gradient(90deg,var(--red),var(--aqua))}
+.wtext h2{padding-bottom:0}
+.wtext h2::after{display:none}
 </style>
 </head>
 <body>
@@ -297,6 +322,7 @@ main>section{padding:48px 0}
 </div></section>
 
 <section id="why" class="ctr"><div class="wrap">
+<span class="ey">Go with the flow</span>
 <h2>Why square dance?</h2>
 <p class="lead">It’s a low-pressure night out: no scores, no winners, just music and people moving together. All ages are welcome, and singles are always welcome too. Children under 14 must have a parent/guardian present.</p>
 <div class="fs">
@@ -310,12 +336,14 @@ main>section{padding:48px 0}
 </div></section>
 
 <section id="learn" class="band ctr"><div class="wrap">
+<span class="ey">Dive right in</span>
 <h2>Learn to dance</h2>
 <p class="lead">Lessons start in January 2027, with classes in Spokane, Spokane Valley, Coeur d’Alene and Sandpoint. No partner or experience needed, and classes start at about $5 a lesson.</p>
 <p><a class="btn" style="background:var(--red);color:var(--red-ink)" href="learn.html">See classes &amp; schedule →</a></p>
 </div></section>
 
 <section id="events" class="ctr"><div class="wrap">
+<span class="ey">Always in motion</span>
 <h2>Dances &amp; events</h2>
 <p class="lead">From club dance nights to the Fifth Saturday dance and the Summer Festival &amp; Salmon BBQ, find out what’s coming up on our shared calendar.</p>
 <p><a class="btn" style="background:var(--red);color:var(--red-ink)" href="dances.html">View the dance calendar →</a> <a class="btn" href="events.html">Special events &amp; flyers</a></p>
@@ -324,6 +352,7 @@ main>section{padding:48px 0}
 
 
 <section id="faq" class="band ctr"><div class="wrap">
+<span class="ey">Dip a toe in the water</span>
 <h2>Frequently asked questions</h2>
 <p class="lead">New to square dancing? Find quick answers about partners, clothing, lessons, costs and more.</p>
 <p><a class="btn" style="background:var(--red);color:var(--red-ink)" href="faq.html">Read the FAQ →</a> <a class="btn" href="learn.html">Learn to square dance</a></p>
