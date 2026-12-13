@@ -213,7 +213,7 @@ button.del{background:#fff;color:#b00020;border:2px solid #f0b5bf;padding:8px 16
 <input id="where" maxlength="100" placeholder="Western Dance Center">
 <label for="file">Flyer picture or PDF</label>
 <input id="file" type="file" accept="image/*,application/pdf" required>
-<p class="hint">Pictures from your phone are shrunk automatically. PDFs must be under 5 MB.</p>
+<p class="hint">Pictures from your phone are shrunk automatically. A PDF is turned into a picture of its first page so it shows on the website. PDFs must be under 5 MB.</p>
 <p style="margin:18px 0 0"><button id="post" type="submit">Post flyer</button></p>
 <div class="msg" id="msg" hidden></div>
 </form>
@@ -259,6 +259,22 @@ if(!confirm("Delete \\""+b.getAttribute("data-t")+"\\" from the website?"))retur
 b.disabled=true;
 api("/api/admin/flyers/"+b.getAttribute("data-id"),{method:"DELETE"}).then(load).catch(function(er){alert(er.message);b.disabled=false;});
 });
+var PDFJS="https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/build/";
+function pdfToPicture(file){
+return import(PDFJS+"pdf.min.mjs").then(function(lib){
+return fetch(PDFJS+"pdf.worker.min.mjs").then(function(r){if(!r.ok)throw new Error("worker");return r.text();}).then(function(code){
+lib.GlobalWorkerOptions.workerSrc=URL.createObjectURL(new Blob([code],{type:"text/javascript"}));
+return file.arrayBuffer();
+}).then(function(buf){return lib.getDocument({data:buf}).promise;}).then(function(doc){return doc.getPage(1);}).then(function(page){
+var v1=page.getViewport({scale:1}),sc=Math.min(3,1600/Math.max(v1.width,v1.height)),vp=page.getViewport({scale:sc});
+var c=document.createElement("canvas");c.width=Math.round(vp.width);c.height=Math.round(vp.height);
+var x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);
+return page.render({canvasContext:x,viewport:vp}).promise.then(function(){
+return new Promise(function(res,rej){c.toBlob(function(b){b?res(new File([b],"flyer.jpg",{type:"image/jpeg"})):rej(new Error("blob"));},"image/jpeg",0.88);});
+});
+});
+});
+}
 function shrink(file){
 return new Promise(function(res){
 if(!/^image\\/(jpeg|png|webp)$/.test(file.type)||(file.size<1400000)){res(file);return;}
@@ -277,7 +293,7 @@ $("f").addEventListener("submit",function(e){
 e.preventDefault();
 var f=$("file").files[0];if(!f)return;
 var btn=$("post");btn.disabled=true;btn.textContent="Posting...";$("msg").hidden=true;
-shrink(f).then(function(file){
+(f.type==="application/pdf"?pdfToPicture(f).catch(function(){return f;}):shrink(f)).then(function(file){
 var fd=new FormData();
 fd.append("title",$("title").value);fd.append("type",$("type").value);fd.append("date",$("date").value);
 fd.append("end",$("end").value);fd.append("where",$("where").value);fd.append("file",file,file.name||"flyer");
