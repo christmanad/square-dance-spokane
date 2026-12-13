@@ -197,6 +197,7 @@ input:focus,select:focus{outline:3px solid #b99bf5;border-color:#7a2fe0}
 button{font:inherit;font-weight:800;cursor:pointer;border:0;border-radius:999px;padding:14px 26px;background:#7a2fe0;color:#fff;font-size:1.05rem}
 button:disabled{opacity:.55;cursor:wait}
 button.light{background:#e8dcff;color:#3a1a8a}
+.pwrow{display:flex;gap:10px;align-items:stretch}.pwrow input{flex:1;min-width:0}.pwrow button{padding:0 20px;flex:none}
 button.del{background:#fff;color:#b00020;border:2px solid #f0b5bf;padding:8px 16px;font-size:.95rem}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 @media(max-width:560px){.row{grid-template-columns:1fr}}
@@ -215,7 +216,7 @@ button.del{background:#fff;color:#b00020;border:2px solid #f0b5bf;padding:8px 16
 <section class="card" id="login">
 <h2>Enter the Council password</h2>
 <label for="pw">Password</label>
-<input id="pw" type="password" autocomplete="current-password">
+<div class="pwrow"><input id="pw" type="password" autocomplete="current-password"><button type="button" class="light" id="showpw" aria-pressed="false">Show</button></div>
 <p style="margin:16px 0 0"><button id="go" type="button">Unlock</button></p>
 <div class="msg err" id="loginMsg" hidden></div>
 </section>
@@ -275,6 +276,7 @@ $("loginMsg").hidden=true;
 load().catch(function(e){sessionStorage.removeItem("fpw");$("login").hidden=false;$("app").hidden=true;show($("loginMsg"),e.message,"err");});
 }
 $("go").addEventListener("click",function(){pw=$("pw").value;sessionStorage.setItem("fpw",pw);unlock();});
+$("showpw").addEventListener("click",function(){var h=$("pw").type==="password";$("pw").type=h?"text":"password";this.textContent=h?"Hide":"Show";this.setAttribute("aria-pressed",h?"true":"false");});
 $("pw").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();$("go").click();}});
 $("out").addEventListener("click",function(){sessionStorage.removeItem("fpw");pw="";location.reload();});
 $("list").addEventListener("click",function(e){
