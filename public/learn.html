@@ -22,7 +22,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700&display=swap">
 <style>
-:root{--bg:#f3eaff;--surface:#fff;--ink:#1a1325;--muted:#5f5478;--red:#7a2fe0;--red-ink:#fff;--navy:#1a1325;--gold:#d8c3ff;--line:#e3d3fb;--hero1:#8a3ffc;--hero2:#4a1fb0;
+:root{--bg:#f3eaff;--surface:#fff;--ink:#1a1325;--muted:#3a2e52;--red:#7a2fe0;--red-ink:#fff;--navy:#1a1325;--gold:#d8c3ff;--line:#e3d3fb;--hero1:#8a3ffc;--hero2:#4a1fb0;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#150f22;--surface:#231a36;--ink:#fbf8ff;--muted:#cbbde6;--red:#c4a3ff;--red-ink:#1a1325;--navy:#c4a3ff;--gold:#d8c3ff;--line:#3d2f59;--hero1:#7a2fe0;--hero2:#3b1790;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#150f22;--surface:#231a36;--ink:#fbf8ff;--muted:#cbbde6;--red:#c4a3ff;--red-ink:#1a1325;--navy:#c4a3ff;--gold:#d8c3ff;--line:#3d2f59;--hero1:#7a2fe0;--hero2:#3b1790;color-scheme:dark}
@@ -139,7 +139,7 @@ footer.foot{padding:44px 0 30px}
 .sr{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 
 /* ===== Spokane Falls water theme ===== */
-:root{--aqua:#2fb3d6;--aqua-ink:#0b7a99;--wf:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 28' preserveAspectRatio='none'%3E%3Cpath d='M0 14C27-2 53-2 80 14S133 30 160 14V28H0Z'/%3E%3C/svg%3E");--wl:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 28' preserveAspectRatio='none'%3E%3Cpath d='M0 14C27-2 53-2 80 14S133 30 160 14' fill='none' stroke='black' stroke-width='3'/%3E%3C/svg%3E");--rip:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260' viewBox='0 0 260 260' fill='none' stroke='%237a2fe0' stroke-opacity='.08' stroke-width='2'%3E%3Ccircle cx='0' cy='260' r='60'/%3E%3Ccircle cx='0' cy='260' r='110'/%3E%3Ccircle cx='0' cy='260' r='160'/%3E%3Ccircle cx='260' cy='260' r='40'/%3E%3Ccircle cx='260' cy='260' r='90'/%3E%3Ccircle cx='260' cy='260' r='140'/%3E%3C/svg%3E")}
+:root{--aqua:#2fb3d6;--aqua-ink:#06546b;--wf:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 28' preserveAspectRatio='none'%3E%3Cpath d='M0 14C27-2 53-2 80 14S133 30 160 14V28H0Z'/%3E%3C/svg%3E");--wl:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 28' preserveAspectRatio='none'%3E%3Cpath d='M0 14C27-2 53-2 80 14S133 30 160 14' fill='none' stroke='black' stroke-width='3'/%3E%3C/svg%3E");--rip:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260' viewBox='0 0 260 260' fill='none' stroke='%237a2fe0' stroke-opacity='.05' stroke-width='2'%3E%3Ccircle cx='0' cy='260' r='60'/%3E%3Ccircle cx='0' cy='260' r='110'/%3E%3Ccircle cx='0' cy='260' r='160'/%3E%3Ccircle cx='260' cy='260' r='40'/%3E%3Ccircle cx='260' cy='260' r='90'/%3E%3Ccircle cx='260' cy='260' r='140'/%3E%3C/svg%3E")}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--aqua:#6fd3ec;--aqua-ink:#8fe0f2}}
 :root[data-theme="dark"]{--aqua:#6fd3ec;--aqua-ink:#8fe0f2}
 .ey{display:block;font-weight:800;font-size:.8rem;letter-spacing:.16em;text-transform:uppercase;color:var(--aqua-ink);margin:0 0 6px}
@@ -148,6 +148,12 @@ section h1{padding-bottom:20px}
 section h1::after{content:"";position:absolute;left:0;bottom:0;width:120px;height:12px;background:linear-gradient(90deg,var(--red),var(--aqua));-webkit-mask:var(--wl) 0 0/60px 12px repeat-x;mask:var(--wl) 0 0/60px 12px repeat-x}
 footer.foot{position:relative}
 footer.foot::before{content:"";position:absolute;left:0;right:0;top:-27px;height:28px;background:var(--hero2);-webkit-mask:var(--wf) 0 0/160px 28px repeat-x;mask:var(--wf) 0 0/160px 28px repeat-x;pointer-events:none}
+
+.reassure{list-style:none;margin:26px 0 30px;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.reassure li{position:relative;background:var(--surface);border:2px solid var(--line);border-left:6px solid var(--red);border-radius:14px;padding:14px 16px 14px 18px}
+.reassure b{display:block;font-family:Fredoka,Nunito,system-ui,sans-serif;font-size:1.12rem;font-weight:600;color:var(--ink)}
+.reassure span{display:block;margin-top:2px;color:var(--muted);font-size:.98rem}
+@media (max-width:760px){.reassure{grid-template-columns:1fr;margin:20px 0 24px}}
 </style>
 </head>
 <body>
@@ -161,6 +167,11 @@ footer.foot::before{content:"";position:absolute;left:0;right:0;top:-27px;height
 <section id="learn"><div class="wrap">
 <h1 style="font-size:clamp(1.9rem,5vw,2.6rem)">Learn to dance</h1>
 <p class="lead">Lessons are sequential, so start at the beginning, usually within the first two weeks of the class. Choose the night and location that work for you. Dress casually and wear comfortable shoes.</p>
+<ul class="reassure" aria-label="Good to know before you come">
+<li><b>No partner needed</b><span>Singles are always welcome.</span></li>
+<li><b>No experience needed</b><span>We start at the very beginning.</span></li>
+<li><b>All ages welcome</b><span>Children under 14 need a parent/guardian.</span></li>
+</ul>
 <div class="wide"><table>
 <thead><tr><th>Night</th><th>Class</th><th>Where</th><th>Club</th><th>Cost</th></tr></thead>
 <tbody>
