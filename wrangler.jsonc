@@ -9,5 +9,8 @@
   },
   "kv_namespaces": [
     { "binding": "FLYERS", "id": "324e0d35782d49b7aba64ee78e2a7b23" }
+  ],
+  "d1_databases": [
+    { "binding": "DB", "database_name": "spokane-flyers-db", "database_id": "1a52eb45-ebf1-44e0-aa4b-b6358bc549b9" }
   ]
 }
