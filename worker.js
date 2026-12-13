@@ -69,6 +69,8 @@ async function listFlyers(env, includeAll) {
       out.push({
         id: k.name.slice(2), title: m.title, type: m.type, date: m.date, end: m.end || "", last: m.last,
         where: m.where || "", pdf: m.ct === "application/pdf", file: "/api/flyers/" + k.name.slice(2) + "/file",
+        preview: m.prev ? "/api/flyers/" + k.name.slice(2) + "/preview" : "",
+        download: "/api/flyers/" + k.name.slice(2) + "/file?download=1",
       });
     }
     cursor = page.list_complete ? undefined : page.cursor;
@@ -86,6 +88,7 @@ async function addFlyer(request, env) {
   const end = String(form.get("end") || "");
   const where = String(form.get("where") || "").trim().slice(0, 100);
   const file = form.get("file");
+  const preview = form.get("preview");
   if (!title) return json({ error: "Please type a title." }, 400);
   if (TYPES.indexOf(type) < 0) return json({ error: "Please choose a type." }, 400);
   if (!validDate(date)) return json({ error: "Please choose the event date." }, 400);
@@ -96,22 +99,35 @@ async function addFlyer(request, env) {
   if (!FILE_TYPES[file.type]) return json({ error: "The flyer must be a picture (JPG, PNG) or a PDF." }, 400);
   if (file.size > MAX_BYTES) return json({ error: "That file is over 5 MB. Try a smaller picture." }, 400);
   const id = crypto.randomUUID().replace(/-/g, "").slice(0, 10);
-  const meta = { title, type, date, end, last, where, ct: file.type, size: file.size, created: new Date().toISOString() };
+  const hasPrev = file.type === "application/pdf" && preview && typeof preview !== "string" && preview.size > 0 && preview.size <= 3 * 1024 * 1024 && preview.type === "image/jpeg";
+  const meta = { title, type, date, end, last, where, ct: file.type, size: file.size, prev: hasPrev ? 1 : 0, created: new Date().toISOString() };
   if (JSON.stringify(meta).length > 900) return json({ error: "The title or place is too long." }, 400);
-  await env.FLYERS.put("f:" + id, await file.arrayBuffer(), { metadata: meta, expiration: expiryFor(last) });
+  const exp = expiryFor(last);
+  if (hasPrev) await env.FLYERS.put("v:" + id, await preview.arrayBuffer(), { metadata: { last }, expiration: exp });
+  await env.FLYERS.put("f:" + id, await file.arrayBuffer(), { metadata: meta, expiration: exp });
   return json({ ok: true, id });
 }
 
-async function sendFile(id, env) {
+const EXT = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "application/pdf": "pdf" };
+
+async function sendFile(id, env, kind, download) {
   if (!/^[a-f0-9]{6,20}$/.test(id)) return new Response("Not found", { status: 404 });
-  const r = await env.FLYERS.getWithMetadata("f:" + id, { type: "arrayBuffer" });
-  if (!r.value || !r.metadata || r.metadata.last < todayPacific()) return new Response("Not found", { status: 404 });
-  return new Response(r.value, {
-    headers: {
-      "content-type": r.metadata.ct, "cache-control": "public, max-age=300", "x-content-type-options": "nosniff",
-      "content-security-policy": "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox",
-    },
-  });
+  const info = await env.FLYERS.getWithMetadata("f:" + id, { type: "arrayBuffer" });
+  const meta = info.metadata;
+  if (!info.value || !meta || meta.last < todayPacific()) return new Response("Not found", { status: 404 });
+  let body = info.value, ct = meta.ct;
+  if (kind === "preview") {
+    const pv = await env.FLYERS.get("v:" + id, { type: "arrayBuffer" });
+    if (!pv) return new Response("Not found", { status: 404 });
+    body = pv; ct = "image/jpeg";
+  }
+  const headers = { "content-type": ct, "cache-control": "public, max-age=300", "x-content-type-options": "nosniff" };
+  if (ct !== "application/pdf") headers["content-security-policy"] = "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox";
+  if (download) {
+    const name = (String(meta.title || "flyer").replace(/[^A-Za-z0-9 _-]/g, "").trim().replace(/\s+/g, "-") || "flyer") + "." + (EXT[ct] || "bin");
+    headers["content-disposition"] = 'attachment; filename="' + name + '"';
+  }
+  return new Response(body, { headers });
 }
 
 export default {
@@ -128,8 +144,8 @@ export default {
     if (path === "/api/flyers" && request.method === "GET") {
       return json(await listFlyers(env, false), 200, { "cache-control": "public, max-age=60" });
     }
-    let m = path.match(/^\/api\/flyers\/([a-z0-9]+)\/file$/);
-    if (m && request.method === "GET") return sendFile(m[1], env);
+    let m = path.match(/^\/api\/flyers\/([a-z0-9]+)\/(file|preview)$/);
+    if (m && request.method === "GET") return sendFile(m[1], env, m[2], url.searchParams.get("download") === "1");
 
     if (path === "/api/admin/flyers" && request.method === "GET") {
       const bad = await checkAuth(request, env); if (bad) return bad;
@@ -143,6 +159,7 @@ export default {
     if (m && request.method === "DELETE") {
       const bad = await checkAuth(request, env); if (bad) return bad;
       await env.FLYERS.delete("f:" + m[1]);
+      await env.FLYERS.delete("v:" + m[1]);
       return json({ ok: true });
     }
     if (path.indexOf("/api/") === 0) return json({ error: "Not found" }, 404);
@@ -213,7 +230,7 @@ button.del{background:#fff;color:#b00020;border:2px solid #f0b5bf;padding:8px 16
 <input id="where" maxlength="100" placeholder="Western Dance Center">
 <label for="file">Flyer picture or PDF</label>
 <input id="file" type="file" accept="image/*,application/pdf" required>
-<p class="hint">Pictures from your phone are shrunk automatically. A PDF is turned into a picture of its first page so it shows on the website. PDFs must be under 5 MB.</p>
+<p class="hint">Pictures from your phone are shrunk automatically. Visitors can download your file. For a PDF, a picture of its first page is made so it shows on the website. PDFs must be under 5 MB.</p>
 <p style="margin:18px 0 0"><button id="post" type="submit">Post flyer</button></p>
 <div class="msg" id="msg" hidden></div>
 </form>
@@ -241,7 +258,7 @@ return api("/api/admin/flyers").then(function(rows){
 $("login").hidden=true;$("app").hidden=false;
 if(!rows.length){$("list").innerHTML='<p class="hint">No flyers yet.</p>';return;}
 $("list").innerHTML=rows.map(function(f){
-var th=f.pdf?'<div class="pdfbox">PDF</div>':'<img src="'+esc(f.file)+'" alt="">';
+var th=(f.pdf&&!f.preview)?'<div class="pdfbox">PDF</div>':'<img src="'+esc(f.preview||f.file)+'" alt="">';
 return '<div class="item">'+th+'<div class="t"><b>'+esc(f.title)+'</b><span>'+esc(f.type)+' &middot; '+nice(f.date)+(f.end?' to '+nice(f.end):'')+'</span></div><button class="del" type="button" data-id="'+esc(f.id)+'" data-t="'+esc(f.title)+'">Delete</button></div>';
 }).join("");
 });
@@ -293,8 +310,10 @@ $("f").addEventListener("submit",function(e){
 e.preventDefault();
 var f=$("file").files[0];if(!f)return;
 var btn=$("post");btn.disabled=true;btn.textContent="Posting...";$("msg").hidden=true;
-(f.type==="application/pdf"?pdfToPicture(f).catch(function(){return f;}):shrink(f)).then(function(file){
+(f.type==="application/pdf"?pdfToPicture(f).then(function(pv){return {file:f,preview:pv};},function(){return {file:f,preview:null};}):shrink(f).then(function(x){return {file:x,preview:null};})).then(function(o){
+var file=o.file;
 var fd=new FormData();
+if(o.preview)fd.append("preview",o.preview,"preview.jpg");
 fd.append("title",$("title").value);fd.append("type",$("type").value);fd.append("date",$("date").value);
 fd.append("end",$("end").value);fd.append("where",$("where").value);fd.append("file",file,file.name||"flyer");
 return api("/api/admin/flyers",{method:"POST",body:fd});
