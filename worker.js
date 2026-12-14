@@ -53,16 +53,19 @@ async function sameText(a, b) {
   return diff === 0;
 }
 
-/* Who may use the admin page. ADMIN_PASSWORD is the main login. Every extra secret named
-   ADMIN_PASSWORD_<NAME> (for example ADMIN_PASSWORD_WEBMASTER) adds one more person. */
+/* Who may use the admin page. ADMIN_PASSWORD is the main login: it is kept in Cloudflare, it always works,
+   and it can reset anyone else. Every extra secret named ADMIN_PASSWORD_<NAME> (for example
+   ADMIN_PASSWORD_WEBMASTER) adds one more person. That person may choose their own password on the admin
+   page; from then on only their own password works, until the main login resets them. */
+const MAIN = "Main login";
 function adminPeople(env) {
   const list = [];
-  if (env.ADMIN_PASSWORD) list.push({ name: "Main login", pw: String(env.ADMIN_PASSWORD) });
+  if (env.ADMIN_PASSWORD) list.push({ name: MAIN, pw: String(env.ADMIN_PASSWORD), main: true });
   Object.keys(env).sort().forEach((k) => {
     const m = k.match(/^ADMIN_PASSWORD_([A-Za-z0-9_]+)$/);
     const v = m ? env[k] : "";
     if (m && typeof v === "string" && v.length >= 8) {
-      list.push({ name: m[1].toLowerCase().split("_").filter(Boolean).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" "), pw: v });
+      list.push({ name: m[1].toLowerCase().split("_").filter(Boolean).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" "), pw: v, main: false });
     }
   });
   return list;
@@ -70,13 +73,43 @@ function adminPeople(env) {
 const WHO = new WeakMap(); /* remembers who logged in for this request */
 function whoIs(request) { return WHO.get(request) || ""; }
 
+/* passwords people chose for themselves are kept only as a scrambled (hashed) copy */
+let pwReady = null;
+async function pwTable(env) {
+  if (pwReady !== env.DB) {
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS admin_pw (name TEXT PRIMARY KEY, salt TEXT NOT NULL, hash TEXT NOT NULL, changed TEXT NOT NULL)").run();
+    pwReady = env.DB;
+  }
+  return env.DB;
+}
+function hex(buf) { return Array.from(new Uint8Array(buf), (x) => ("0" + x.toString(16)).slice(-2)).join(""); }
+async function hashPw(pw, saltHex) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveBits"]);
+  const salt = new Uint8Array((saltHex.match(/../g) || []).map((h) => parseInt(h, 16)));
+  return hex(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: 10000 }, key, 256));
+}
+async function ownPasswords(env) {
+  const map = {};
+  try {
+    const D = await pwTable(env);
+    ((await D.prepare("SELECT name, salt, hash FROM admin_pw").all()).results || []).forEach((r) => { map[r.name] = r; });
+  } catch (e) { /* no table yet: everyone uses the password from Cloudflare */ }
+  return map;
+}
+
 /* returns null when the password is right, or a Response to send back */
 async function checkAuth(request, env) {
   const people = adminPeople(env);
   if (!people.length) return json({ error: "The Council password has not been set up yet." }, 503);
   const given = request.headers.get("x-admin-password") || "";
+  const own = await ownPasswords(env);
   let found = "";
-  for (const p of people) if (await sameText(given, p.pw)) found = found || p.name;
+  for (const p of people) {
+    let good;
+    if (!p.main && own[p.name]) good = await sameText(await hashPw(given, own[p.name].salt), own[p.name].hash);
+    else good = await sameText(given, p.pw);
+    if (good) found = found || p.name;
+  }
   if (found) { WHO.set(request, found); return null; }
   await new Promise((r) => setTimeout(r, 700));
   return json({ error: "That password is not right." }, 401);
@@ -674,7 +707,30 @@ export default {
 
     if (path === "/api/admin/me" && request.method === "GET") {
       const bad = await checkAuth(request, env); if (bad) return bad;
-      return json({ name: whoIs(request), people: adminPeople(env).map((p) => p.name) }, 200, { "cache-control": "no-store" });
+      const own = await ownPasswords(env);
+      return json({ name: whoIs(request), main: whoIs(request) === MAIN, people: adminPeople(env).map((p) => ({ name: p.name, main: p.main, own: !p.main && !!own[p.name] })) }, 200, { "cache-control": "no-store" });
+    }
+    if (path === "/api/admin/password" && request.method === "POST") {
+      const bad = await checkAuth(request, env); if (bad) return bad;
+      const who = whoIs(request);
+      if (who === MAIN) return json({ error: "The main login is changed in Cloudflare (the ADMIN_PASSWORD secret), not here." }, 400);
+      const b = await readJson(request);
+      const next = String((b && b.next) || "");
+      if (next.length < 12 || next.length > 100) return json({ error: "Please choose a password with at least 12 letters or numbers." }, 400);
+      if (next === (request.headers.get("x-admin-password") || "")) return json({ error: "That is the same as your current password. Please choose a new one." }, 400);
+      const D = await pwTable(env);
+      const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
+      await D.prepare("INSERT INTO admin_pw (name, salt, hash, changed) VALUES (?, ?, ?, ?) ON CONFLICT(name) DO UPDATE SET salt = excluded.salt, hash = excluded.hash, changed = excluded.changed")
+        .bind(who, salt, await hashPw(next, salt), new Date().toISOString()).run();
+      return json({ ok: true });
+    }
+    if (path === "/api/admin/password/reset" && request.method === "POST") {
+      const bad = await checkAuth(request, env); if (bad) return bad;
+      if (whoIs(request) !== MAIN) return json({ error: "Only the main login can reset someone else's password." }, 403);
+      const b = await readJson(request);
+      const D = await pwTable(env);
+      await D.prepare("DELETE FROM admin_pw WHERE name = ?").bind(String((b && b.name) || "")).run();
+      return json({ ok: true });
     }
     if (path === "/api/admin/flyers" && request.method === "GET") {
       const bad = await checkAuth(request, env); if (bad) return bad;
@@ -826,6 +882,22 @@ a.small,a.clubedit{display:inline-block;font-weight:800;border-radius:999px;padd
 <p style="margin:14px 0 0"><button class="light" id="testmail" type="button">Send me a test email</button></p>
 <div class="msg" id="mailMsg" hidden></div>
 </section>
+<section class="card" id="loginCard">
+<h2>Your login</h2>
+<div id="pwMine" hidden>
+<p class="hint" style="margin-top:0">You can choose your own password. Once you do, <b>only you</b> will know it.</p>
+<label for="pwNew">New password <small>(at least 12 letters or numbers)</small></label>
+<input id="pwNew" type="password" autocomplete="new-password">
+<label for="pwNew2">Type it again</label>
+<input id="pwNew2" type="password" autocomplete="new-password">
+<p style="margin:14px 0 0"><button class="light" id="pwSave" type="button">Change my password</button></p>
+</div>
+<div id="pwMain" hidden>
+<p class="hint" style="margin-top:0">You are signed in with the <b>main login</b>. It is changed in Cloudflare (the <code>ADMIN_PASSWORD</code> secret), and it always works. It can reset anyone else's password.</p>
+<div id="pwPeople"></div>
+</div>
+<div class="msg" id="pwMsg" hidden></div>
+</section>
 <p><button class="light" id="out" type="button">Lock this page</button></p>
 </div>
 </main>
@@ -858,8 +930,29 @@ Array.prototype.forEach.call($("pend").querySelectorAll("img[data-src]"),functio
 });
 }
 function loadMe(){
-return api("/api/admin/me").then(function(d){$("who").hidden=false;$("who").textContent="Signed in as "+d.name+". People with a login: "+d.people.join(", ")+".";}).catch(function(){});
+return api("/api/admin/me").then(function(d){
+$("who").hidden=false;$("who").textContent="Signed in as "+d.name+". People with a login: "+d.people.map(function(p){return p.name;}).join(", ")+".";
+$("pwMine").hidden=d.main;$("pwMain").hidden=!d.main;
+$("pwPeople").innerHTML=d.main?d.people.filter(function(p){return !p.main;}).map(function(p){
+return '<div class="item"><div class="t"><b>'+esc(p.name)+'</b><span>'+(p.own?'Chose their own password':'Using the password you gave them')+'</span></div>'+(p.own?'<button class="light small" type="button" data-reset="'+esc(p.name)+'">Reset</button>':'')+'</div>';
+}).join("")||'<p class="hint">No one else has a login yet.</p>':"";
+}).catch(function(){});
 }
+$("pwSave").addEventListener("click",function(){
+var a=$("pwNew").value,b=$("pwNew2").value,m=$("pwMsg");
+if(a!==b){show(m,"The two passwords are not the same.","err");return;}
+var btn=this;btn.disabled=true;
+api("/api/admin/password",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({next:a})}).then(function(){
+pw=a;sessionStorage.setItem("fpw",a);$("pwNew").value="";$("pwNew2").value="";show(m,"Done. Your password is changed. Please remember it: the Council cannot see it.","ok");return loadMe();
+}).catch(function(er){show(m,er.message,"err");}).then(function(){btn.disabled=false;});
+});
+$("pwPeople").addEventListener("click",function(e){
+var b=e.target.closest("button[data-reset]");if(!b)return;
+var n=b.getAttribute("data-reset");
+if(!confirm("Reset "+n+"'s password? They will have to use the password you originally gave them."))return;
+b.disabled=true;
+api("/api/admin/password/reset",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({name:n})}).then(function(){show($("pwMsg"),n+" is back on the password you gave them.","ok");return loadMe();}).catch(function(er){show($("pwMsg"),er.message,"err");b.disabled=false;});
+});
 function loadClubs(){
 return api("/api/admin/clubs").then(function(list){
 window.__clubs=list;
