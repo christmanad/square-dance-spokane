@@ -4,7 +4,8 @@
    - /api/flyers/ID/file  one flyer picture or PDF
    - /api/submit          public "send us a flyer" form (goes to a waiting list first)
    - /clubs               the Clubs page, filled in from the club list kept in the database
-   - /club-edit           where a club (with its private link) or the Council edits club information
+   - /learn               the Learn page, with the lesson table filled in from the database
+   - /club                where a club's designated person signs in to update the club, its lessons and its flyers
    - every day at 8 pm Spokane time: an email if any flyers are waiting for approval
    Flyers are removed automatically the day after the event.
    All other addresses are served from the public folder as usual. */
@@ -115,32 +116,39 @@ async function checkAuth(request, env) {
   return json({ error: "That password is not right." }, 401);
 }
 
-const COLS = "id, title, type, date, end, last, place, ct, prev, status, sname, semail, note, created";
+const COLS = "id, title, type, date, end, last, place, ct, prev, status, sname, semail, note, created, club";
 let tableReady = null; /* remembers which database was already prepared */
 async function db(env) {
   if (tableReady !== env.DB) {
-    await env.DB.prepare("CREATE TABLE IF NOT EXISTS flyers (id TEXT PRIMARY KEY, title TEXT NOT NULL, type TEXT NOT NULL, date TEXT NOT NULL, end TEXT NOT NULL DEFAULT '', last TEXT NOT NULL, place TEXT NOT NULL DEFAULT '', ct TEXT NOT NULL, prev INTEGER NOT NULL DEFAULT 0, created TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'live', sname TEXT NOT NULL DEFAULT '', semail TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '')").run();
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS flyers (id TEXT PRIMARY KEY, title TEXT NOT NULL, type TEXT NOT NULL, date TEXT NOT NULL, end TEXT NOT NULL DEFAULT '', last TEXT NOT NULL, place TEXT NOT NULL DEFAULT '', ct TEXT NOT NULL, prev INTEGER NOT NULL DEFAULT 0, created TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'live', sname TEXT NOT NULL DEFAULT '', semail TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', club TEXT NOT NULL DEFAULT '')").run();
     /* older databases get the new columns added once */
     const have = ((await env.DB.prepare("PRAGMA table_info(flyers)").all()).results || []).map((c) => c.name);
-    const wanted = { status: "TEXT NOT NULL DEFAULT 'live'", sname: "TEXT NOT NULL DEFAULT ''", semail: "TEXT NOT NULL DEFAULT ''", note: "TEXT NOT NULL DEFAULT ''" };
+    const wanted = { status: "TEXT NOT NULL DEFAULT 'live'", sname: "TEXT NOT NULL DEFAULT ''", semail: "TEXT NOT NULL DEFAULT ''", note: "TEXT NOT NULL DEFAULT ''", club: "TEXT NOT NULL DEFAULT ''" };
     for (const k in wanted) if (have.indexOf(k) < 0) await env.DB.prepare("ALTER TABLE flyers ADD COLUMN " + k + " " + wanted[k]).run();
     tableReady = env.DB;
   }
   return env.DB;
 }
 
-async function listFlyers(env, status) {
+async function clubNames(env) {
+  const map = {};
+  try { ((await (await cdb(env)).prepare("SELECT id, name FROM clubs").all()).results || []).forEach((r) => { map[r.id] = r.name; }); } catch (e) { /* no clubs yet */ }
+  return map;
+}
+async function listFlyers(env, status, clubId) {
   status = status || "live";
   const D = await db(env);
   const today = todayPacific();
   await D.prepare("DELETE FROM flyers WHERE last < ?").bind(today).run(); /* tidy up finished events */
-  const rows = (await D.prepare("SELECT " + COLS + " FROM flyers WHERE last >= ? AND status = ? ORDER BY date ASC, title ASC").bind(today, status).all()).results || [];
+  const rows = (await D.prepare("SELECT " + COLS + " FROM flyers WHERE last >= ? AND status = ? AND (? = '' OR club = ?) ORDER BY date ASC, title ASC").bind(today, status, clubId || "", clubId || "").all()).results || [];
+  const names = rows.some((m) => m.club) ? await clubNames(env) : {};
   return rows.map((m) => {
     const o = {
       id: m.id, title: m.title, type: m.type, date: m.date, end: m.end || "", last: m.last,
       where: m.place || "", pdf: m.ct === "application/pdf", file: "/api/flyers/" + m.id + "/file",
       preview: m.prev ? "/api/flyers/" + m.id + "/preview" : "",
       download: "/api/flyers/" + m.id + "/file?download=1",
+      club: m.club ? names[m.club] || "" : "",
     };
     if (status === "pending") { o.name = m.sname; o.email = m.semail; o.note = m.note; o.sent = m.created; }
     return o;
@@ -153,7 +161,7 @@ async function countPending(env) {
   return (r && r.n) || 0;
 }
 
-async function saveFlyer(form, env, status) {
+async function saveFlyer(form, env, status, clubId) {
   const title = String(form.get("title") || "").trim().slice(0, 80);
   const type = String(form.get("type") || "");
   const date = String(form.get("date") || "");
@@ -186,8 +194,8 @@ async function saveFlyer(form, env, status) {
   if (hasPrev) await env.FLYERS.put("v:" + id, await preview.arrayBuffer(), { expiration: exp });
   await env.FLYERS.put("f:" + id, await file.arrayBuffer(), { expiration: exp });
   try {
-    await D.prepare("INSERT INTO flyers (id, title, type, date, end, last, place, ct, prev, created, status, sname, semail, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-      .bind(id, title, type, date, end, last, where, file.type, hasPrev ? 1 : 0, new Date().toISOString(), status, sname, semail, note).run();
+    await D.prepare("INSERT INTO flyers (id, title, type, date, end, last, place, ct, prev, created, status, sname, semail, note, club) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+      .bind(id, title, type, date, end, last, where, file.type, hasPrev ? 1 : 0, new Date().toISOString(), status, sname, semail, note, clubId || "").run();
   } catch (e) {
     await env.FLYERS.delete("f:" + id); await env.FLYERS.delete("v:" + id);
     return json({ error: "Could not save the flyer. Please try again." }, 500);
@@ -280,18 +288,19 @@ async function sendFile(id, env, kind, download, admin) {
 /* ================= CLUBS ================= */
 /* The dance halls. Each club picks from this list, so every hall name links to the same map address. */
 const HALLS = [
-  { id: "wdc", name: "Western Dance Center", street: "1901 N Sullivan Rd", city: "Spokane Valley, WA 99216" },
-  { id: "nsdc", name: "North Spokane Dance Center", street: "7424 N Freya St", city: "Spokane, WA 99217" },
-  { id: "esg", name: "East Spokane Grange", street: "1621 N Park Rd", city: "Spokane Valley, WA 99212" },
-  { id: "hfc", name: "Harding Family Center", street: "411 N 15th St", city: "Coeur d’Alene, ID 83814" },
-  { id: "sph", name: "Sandpoint Community Hall", street: "204 S 1st Ave", city: "Sandpoint, ID" },
-  { id: "twc", name: "Twin City Square & Round Dance Center", street: "2130 5th Ave", city: "Clarkston, WA 99403" },
+  { id: "wdc", short: "Spokane Valley", name: "Western Dance Center", street: "1901 N Sullivan Rd", city: "Spokane Valley, WA 99216" },
+  { id: "nsdc", short: "Spokane", name: "North Spokane Dance Center", street: "7424 N Freya St", city: "Spokane, WA 99217" },
+  { id: "esg", short: "Spokane Valley", name: "East Spokane Grange", street: "1621 N Park Rd", city: "Spokane Valley, WA 99212" },
+  { id: "hfc", short: "Coeur d\u2019Alene", name: "Harding Family Center", street: "411 N 15th St", city: "Coeur d’Alene, ID 83814" },
+  { id: "sph", short: "Sandpoint, ID", name: "Sandpoint Community Hall", street: "204 S 1st Ave", city: "Sandpoint, ID" },
+  { id: "twc", short: "Clarkston, WA", name: "Twin City Square & Round Dance Center", street: "2130 5th Ave", city: "Clarkston, WA 99403" },
 ];
 const KINDS = [["square", "Square"], ["round", "Round"], ["line", "Line"], ["clog", "Clogging"]];
 /* The clubs as they were when this feature was built. Used once, to fill an empty table. */
+const SEED_LESSONS = [{"club":"diamond-squares","dow":0,"starts":"from Jan 4","time":"7–9 pm","cls":"Round dance basics","hall":"wdc","other":"","cost":"$7 / lesson","deal":""},{"club":"wild-rose-ramblers","dow":1,"starts":"from Jan 5","time":"6:30–8:30 pm","cls":"Beginner / refresher square dance","hall":"nsdc","other":"","cost":"$5 / lesson","deal":""},{"club":"hoodoo-valley-hoedowners","dow":1,"starts":"from Jan 5","time":"","cls":"Beginning square dance","hall":"sph","other":"","cost":"Ask the club","deal":""},{"club":"model-t-squares","dow":2,"starts":"from Jan 13","time":"7–8:30 pm","cls":"Beginning square dance (Plus class at 6 pm for strong Mainstream dancers)","hall":"nsdc","other":"","cost":"$5 / lesson","deal":""},{"club":"star-shooters","dow":2,"starts":"from Jan 20","time":"7–8:30 pm","cls":"Beginning square dance","hall":"wdc","other":"","cost":"Ask the club","deal":""},{"club":"valley-cross-trailers","dow":3,"starts":"from Jan 7","time":"7–8:30 pm","cls":"Beginning square dance","hall":"wdc","other":"","cost":"$7 per person per lesson or $70 for 12 weeks","deal":"First lesson is free"},{"club":"coeurly-qs","dow":3,"starts":"January","time":"6:30–8 pm","cls":"Beginning Mainstream square dance","hall":"hfc","other":"","cost":"$5 / lesson","deal":""}];
 const SEED = [{"id":"coeurly-qs","name":"Coeurly Qs","kind":"square","style":"Mainstream squares","sched":"1st Saturday","halls":["hfc"],"other":"","site":""},{"id":"wild-rose-ramblers","name":"Wild Rose Ramblers","kind":"square","style":"Square dance","sched":"1st Saturday","halls":["nsdc"],"other":"","site":"https://wildroseramblers.org/"},{"id":"diamond-squares","name":"Diamond Squares","kind":"square","style":"Mainstream squares","sched":"2nd Saturday","halls":["wdc"],"other":"","site":""},{"id":"model-t-squares","name":"Model T Squares","kind":"square","style":"Mainstream squares","sched":"3rd Saturday","halls":["nsdc"],"other":"","site":""},{"id":"star-shooters","name":"Star Shooters","kind":"square","style":"Mainstream squares","sched":"4th Saturday","halls":["wdc"],"other":"","site":""},{"id":"valley-cross-trailers","name":"Valley Cross Trailers","kind":"square","style":"Plus (3rd Fri) and Mainstream (4th Fri)","sched":"Fridays","halls":["wdc"],"other":"","site":""},{"id":"octoplus","name":"Octoplus","kind":"square","style":"Plus Squares DBD Workshop/Dance","sched":"Tuesdays, year-round","halls":["esg"],"other":"","site":""},{"id":"hoodoo-valley-hoedowners","name":"Hoodoo Valley Hoedowners","kind":"square","style":"Mainstream squares","sched":"Dates vary, contact club","halls":["sph"],"other":"","site":""},{"id":"twin-city-twirlers","name":"Twin City Twirlers","kind":"square round","style":"Mainstream squares and rounds","sched":"1st & 3rd Saturdays","halls":["twc"],"other":"","site":"http://www.twincitytwirlers.com/"},{"id":"roundup-workshop","name":"Roundup Workshop","kind":"round","style":"Round dance","sched":"Tuesdays","halls":["wdc"],"other":"","site":""},{"id":"spokane-carousels","name":"Spokane Carousels","kind":"round","style":"Round dance","sched":"First three Thursdays","halls":["esg"],"other":"","site":""},{"id":"wag-arounds","name":"Wag Arounds","kind":"round","style":"Round dance, Phases 2–5","sched":"1st Sunday and 2nd Friday","halls":["wdc"],"other":"","site":""},{"id":"jamm-country-line-dancers","name":"JAMM Country Line Dancers","kind":"line","style":"Western line dancing","sched":"Mon, Tue and Fri","halls":["nsdc","wdc"],"other":"","site":"https://www.jammcountrylinedancing.com/"},{"id":"heart-beats","name":"Heart Beats","kind":"clog","style":"Clogging","sched":"Wednesday mornings","halls":[],"other":"Deer Park, WA","site":""}];
 
-const CLUB_COLS = "id, name, kind, style, sched, halls, other, site, phone, email, note, token, pos, updated, by";
+const CLUB_COLS = "id, name, kind, style, sched, halls, other, site, phone, email, note, token, pos, updated, by, lemail, lsalt, lhash, lmust, llast";
 let clubsReady = null;
 async function cdb(env) {
   const D = await db(env);
@@ -299,7 +308,15 @@ async function cdb(env) {
     const had = await D.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'clubs'").first();
     await D.prepare("CREATE TABLE IF NOT EXISTS clubs (id TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL DEFAULT '', style TEXT NOT NULL DEFAULT '', sched TEXT NOT NULL DEFAULT '', halls TEXT NOT NULL DEFAULT '', other TEXT NOT NULL DEFAULT '', site TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '', email TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', token TEXT NOT NULL, pos INTEGER NOT NULL DEFAULT 0, updated TEXT NOT NULL DEFAULT '', by TEXT NOT NULL DEFAULT '')").run();
     const have = ((await D.prepare("PRAGMA table_info(clubs)").all()).results || []).map((c) => c.name);
-    if (have.indexOf("by") < 0) await D.prepare("ALTER TABLE clubs ADD COLUMN by TEXT NOT NULL DEFAULT ''").run();
+    const more = { by: "TEXT NOT NULL DEFAULT ''", lemail: "TEXT NOT NULL DEFAULT ''", lsalt: "TEXT NOT NULL DEFAULT ''", lhash: "TEXT NOT NULL DEFAULT ''", lmust: "INTEGER NOT NULL DEFAULT 0", llast: "TEXT NOT NULL DEFAULT ''" };
+    for (const k in more) if (have.indexOf(k) < 0) await D.prepare("ALTER TABLE clubs ADD COLUMN " + k + " " + more[k]).run();
+    const hadLessons = await D.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'lessons'").first();
+    await D.prepare("CREATE TABLE IF NOT EXISTS lessons (id INTEGER PRIMARY KEY AUTOINCREMENT, club TEXT NOT NULL, dow INTEGER NOT NULL, starts TEXT NOT NULL DEFAULT '', time TEXT NOT NULL DEFAULT '', cls TEXT NOT NULL, hall TEXT NOT NULL DEFAULT '', other TEXT NOT NULL DEFAULT '', cost TEXT NOT NULL DEFAULT '', deal TEXT NOT NULL DEFAULT '')").run();
+    if (!hadLessons) {
+      for (const l of SEED_LESSONS) {
+        await D.prepare("INSERT INTO lessons (club, dow, starts, time, cls, hall, other, cost, deal) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(l.club, l.dow, l.starts, l.time, l.cls, l.hall, l.other, l.cost, l.deal).run();
+      }
+    }
     if (!had) {
       for (let i = 0; i < SEED.length; i++) {
         const s = SEED[i];
@@ -323,7 +340,7 @@ function rowToClub(r, withKey) {
     halls: r.halls ? r.halls.split(",").filter(Boolean) : [],
     other: r.other, site: r.site, phone: r.phone, email: r.email, note: r.note,
   };
-  if (withKey) { c.token = r.token; c.updated = r.updated; c.by = r.by || ""; }
+  if (withKey) { c.updated = r.updated; c.by = r.by || ""; c.login = r.lemail || ""; c.hasPw = !!r.lhash; c.must = !!r.lmust; c.last = r.llast || ""; }
   return c;
 }
 async function listClubs(env, withKey) {
@@ -377,21 +394,10 @@ function parseClub(b, isAdmin) {
 }
 async function readJson(request) {
   const text = await request.text();
-  if (text.length > 6000) return null;
+  if (text.length > 14000) return null;
   try { return JSON.parse(text); } catch (e) { return null; }
 }
 function slugify(s) { return clean(s, 60).toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "club"; }
-
-async function clubByKey(request, env) {
-  const url = new URL(request.url);
-  const key = clean(request.headers.get("x-club-key") || url.searchParams.get("key") || "", 60);
-  const c = key.length >= 20 ? await getClubBy(env, "token", key) : null;
-  if (!c || !(await sameText(key, c.token))) {
-    await new Promise((r) => setTimeout(r, 700));
-    return null;
-  }
-  return c;
-}
 
 /* ---- drawing the Clubs page ---- */
 function hesc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
@@ -465,11 +471,109 @@ async function clubsPage(request, env) {
   return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache" } });
 }
 
+/* ---- lessons: the beginner classes shown on the Learn page ---- */
+const DOWS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+async function listLessons(env, clubId) {
+  const D = await cdb(env);
+  const q = clubId
+    ? D.prepare("SELECT id, club, dow, starts, time, cls, hall, other, cost, deal FROM lessons WHERE club = ? ORDER BY dow ASC, id ASC").bind(clubId)
+    : D.prepare("SELECT id, club, dow, starts, time, cls, hall, other, cost, deal FROM lessons ORDER BY dow ASC, id ASC");
+  return (await q.all()).results || [];
+}
+function parseLessons(arr) {
+  if (!Array.isArray(arr) || arr.length > 8) return { error: "Please list no more than 8 classes." };
+  const list = [];
+  for (const b of arr) {
+    if (!b || typeof b !== "object") continue;
+    const cls = clean(b.cls, 100), starts = clean(b.starts, 30), time = clean(b.time, 30);
+    if (!cls && !starts && !time && !clean(b.cost, 60)) continue; /* a blank row is simply skipped */
+    if (!cls) return { error: "Please say what each class is, for example Beginning square dance." };
+    const dow = parseInt(b.dow, 10);
+    if (!(dow >= 0 && dow <= 6)) return { error: "Please choose the night of the week for each class." };
+    list.push({ dow, starts, time, cls, hall: HALLS.some((h) => h.id === b.hall) ? b.hall : "", other: clean(b.other, 80), cost: clean(b.cost, 60), deal: clean(b.deal, 60) });
+  }
+  return { list };
+}
+async function saveLessons(env, clubId, list) {
+  const D = await cdb(env);
+  await D.prepare("DELETE FROM lessons WHERE club = ?").bind(clubId).run();
+  for (const l of list) {
+    await D.prepare("INSERT INTO lessons (club, dow, starts, time, cls, hall, other, cost, deal) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(clubId, l.dow, l.starts, l.time, l.cls, l.hall, l.other, l.cost, l.deal).run();
+  }
+}
+function renderLessons(lessons, clubs) {
+  const names = {}, hallById = {};
+  clubs.forEach((c) => { names[c.id] = c.name; });
+  HALLS.forEach((h) => { hallById[h.id] = h; });
+  let rows = "";
+  lessons.filter((l) => names[l.club]).forEach((l) => {
+    const h = hallById[l.hall];
+    const where = h ? hesc(h.name) + "<br>" + dirLink(hallQuery(h), h.street + ", " + h.short, "", "Get directions to " + h.name) : l.other ? dirLink(l.other, l.other, "", "Get directions to " + l.other) : "Ask the club";
+    rows += '<tr><td data-label="Night">' + DOWS[l.dow] + (l.starts ? ", " + hesc(l.starts) : "") + (l.time ? "<br>" + hesc(l.time) : "") + "</td>" +
+      '<td data-label="Class">' + hesc(l.cls) + "</td>" +
+      '<td data-label="Where">' + where + "</td>" +
+      '<td data-label="Club">' + hesc(names[l.club]) + "</td>" +
+      '<td data-label="Cost">' + (l.cost ? hesc(l.cost) : "Ask the club") + (l.deal ? "<br><b>" + hesc(l.deal) + "</b>" : "") + "</td></tr>\n";
+  });
+  return "\n" + (rows || '<tr><td data-label="Night" colspan="5">Class dates are being posted. Please check back soon.</td></tr>\n');
+}
+function fillLearnPage(html, lessons, clubs) {
+  return html.replace(/(<!--LESSONS-START-->)[\s\S]*?(<!--LESSONS-END-->)/, (m, a, b) => a + renderLessons(lessons, clubs) + b);
+}
+async function learnPage(request, env) {
+  const asset = await getAsset(request, env, "/learn");
+  if (!asset.ok) return asset;
+  let html = await asset.text();
+  try { html = fillLearnPage(html, await listLessons(env), await listClubs(env)); } catch (e) { console.error("Learn page: showing the saved copy. " + e.message); }
+  return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache" } });
+}
+
+/* ---- logins for clubs: one designated person per club, signing in with an email and password ---- */
+function unurl(v) { try { return decodeURIComponent(v || ""); } catch (e) { return String(v || ""); } }
+function tempPw() {
+  const a = "abcdefghjkmnpqrstuvwxyz23456789";
+  const c = Array.from(crypto.getRandomValues(new Uint8Array(12)), (x) => a[x % a.length]).join("");
+  return c.slice(0, 4) + "-" + c.slice(4, 8) + "-" + c.slice(8);
+}
+async function setLogin(env, clubId, email, pw, must) {
+  const D = await cdb(env);
+  const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
+  await D.prepare("UPDATE clubs SET lemail = ?, lsalt = ?, lhash = ?, lmust = ? WHERE id = ?").bind(email, salt, await hashPw(pw, salt), must ? 1 : 0, clubId).run();
+}
+function cleanEmail(s) {
+  const e = clean(s, 120).toLowerCase();
+  return /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(e) ? e : "";
+}
+/* checks the email and password sent with a request; returns { row } or { res } (a response to send back) */
+async function clubAuth(request, env, allowMust) {
+  const email = cleanEmail(unurl(request.headers.get("x-club-email")));
+  const pw = unurl(request.headers.get("x-club-password"));
+  const ip = request.headers.get("cf-connecting-ip") || "unknown";
+  const rk = "rl:login:" + ip + ":" + Math.floor(Date.now() / 3600000);
+  const tries = parseInt(await env.FLYERS.get(rk), 10) || 0;
+  if (tries >= 20) return { res: json({ error: "Too many tries. Please wait an hour, or ask the Council webmaster to reset your password." }, 429) };
+  const D = await cdb(env);
+  const row = email ? await D.prepare("SELECT " + CLUB_COLS + " FROM clubs WHERE lemail = ?").bind(email).first() : null;
+  const good = !!(row && row.lhash && (await sameText(await hashPw(pw, row.lsalt), row.lhash)));
+  if (!good) {
+    await env.FLYERS.put(rk, String(tries + 1), { expirationTtl: 3700 });
+    await new Promise((r) => setTimeout(r, 700));
+    return { res: json({ error: "That email or password is not right." }, 401) };
+  }
+  if (row.lmust && !allowMust) return { res: json({ error: "Please choose your own password first.", mustChange: true }, 403) };
+  return { row };
+}
+
 /* ---- the club and admin handlers ---- */
-function clubInfo(c, withKey) {
-  const o = { club: c, halls: HALLS.map((h) => ({ id: h.id, name: h.name, address: h.street + ", " + h.city })), kinds: KINDS };
-  if (!withKey) delete c.token;
-  delete c.updated;
+function clubInfo(row, lessons, admin) {
+  const c = rowToClub(row, true);
+  const o = {
+    club: { id: c.id, name: c.name, kind: c.kind, style: c.style, sched: c.sched, halls: c.halls, other: c.other, site: c.site, phone: c.phone, email: c.email, note: c.note },
+    halls: HALLS.map((h) => ({ id: h.id, name: h.name, address: h.street + ", " + h.city })),
+    kinds: KINDS, dows: DOWS,
+    lessons: lessons.map((l) => ({ dow: l.dow, starts: l.starts, time: l.time, cls: l.cls, hall: l.hall, other: l.other, cost: l.cost, deal: l.deal })),
+  };
+  if (admin) o.login = { email: c.login, hasPw: c.hasPw, must: c.must, last: c.last };
   return o;
 }
 async function saveClub(env, id, f, isAdmin, who) {
@@ -483,29 +587,75 @@ async function saveClub(env, id, f, isAdmin, who) {
       .bind(f.style, f.sched, f.halls.join(","), f.other, f.site, f.phone, f.email, f.note, now, "The club", id).run();
   }
 }
+const MAX_CLUB_FLYERS = 12; /* flyers one club may have up at the same time */
 async function clubRoutes(request, env, path) {
   const method = request.method;
   if (path === "/api/clubs" && method === "GET") {
     return json((await listClubs(env)).map((c) => ({ id: c.id, name: c.name, site: c.site })), 200, { "cache-control": "no-store" });
   }
-  if (path === "/api/club/me") {
-    const c = await clubByKey(request, env);
-    if (!c) return json({ error: "This link is not right or is out of date. Please ask the Council for a new one." }, 404);
-    if (method === "GET") { c.token = ""; return json(clubInfo(c, false), 200, { "cache-control": "no-store" }); }
-    if (method === "POST") {
+  /* ----- a club signed in with its own email and password ----- */
+  if (path.indexOf("/api/club/") === 0) {
+    const sub = path.slice(10);
+    const known = ["login", "me", "password", "lessons", "flyers"].indexOf(sub.split("/")[0]) > -1;
+    if (!known) return null;
+    const au = await clubAuth(request, env, sub === "login" || sub === "password" || (sub === "me" && method === "GET"));
+    if (au.res) return au.res;
+    const row = au.row, D = await cdb(env);
+    if (sub === "login" && method === "POST") {
+      await D.prepare("UPDATE clubs SET llast = ? WHERE id = ?").bind(new Date().toISOString(), row.id).run();
+      return json({ ok: true, name: row.name, mustChange: !!row.lmust });
+    }
+    if (sub === "me" && method === "GET") {
+      if (row.lmust) return json({ mustChange: true, name: row.name }, 200, { "cache-control": "no-store" });
+      return json(clubInfo(row, await listLessons(env, row.id), false), 200, { "cache-control": "no-store" });
+    }
+    if (sub === "password" && method === "POST") {
+      const b = await readJson(request);
+      const next = String((b && b.next) || "");
+      if (next.length < 12 || next.length > 100) return json({ error: "Please choose a password with at least 12 letters or numbers." }, 400);
+      if (next === unurl(request.headers.get("x-club-password"))) return json({ error: "That is the same as your current password. Please choose a new one." }, 400);
+      await setLogin(env, row.id, row.lemail, next, false);
+      return json({ ok: true });
+    }
+    if (sub === "me" && method === "POST") {
       const p = parseClub(await readJson(request), false);
       if (p.error) return json({ error: p.error }, 400);
-      await saveClub(env, c.id, p.f, false, "");
-      return json({ ok: true, id: c.id });
+      await saveClub(env, row.id, p.f, false);
+      return json({ ok: true, id: row.id });
     }
+    if (sub === "lessons" && method === "POST") {
+      const b = await readJson(request);
+      const p = parseLessons(b && b.lessons);
+      if (p.error) return json({ error: p.error }, 400);
+      await saveLessons(env, row.id, p.list);
+      await D.prepare("UPDATE clubs SET updated = ?, by = ? WHERE id = ?").bind(new Date().toISOString(), "The club", row.id).run();
+      return json({ ok: true });
+    }
+    if (sub === "flyers" && method === "GET") return json(await listFlyers(env, "live", row.id), 200, { "cache-control": "no-store" });
+    if (sub === "flyers" && method === "POST") {
+      if ((await listFlyers(env, "live", row.id)).length >= MAX_CLUB_FLYERS) return json({ error: "Your club already has " + MAX_CLUB_FLYERS + " flyers up. Please delete an old one first." }, 429);
+      let form;
+      try { form = await request.formData(); } catch (e) { return json({ error: "Could not read the form." }, 400); }
+      return saveFlyer(form, env, "live", row.id);
+    }
+    const fm = sub.match(/^flyers\/([a-z0-9]+)$/);
+    if (fm && method === "DELETE") {
+      const mine = await (await db(env)).prepare("SELECT id FROM flyers WHERE id = ? AND club = ?").bind(fm[1], row.id).first();
+      if (!mine) return json({ error: "That flyer was not found." }, 404);
+      await D.prepare("DELETE FROM flyers WHERE id = ?").bind(fm[1]).run();
+      await env.FLYERS.delete("f:" + fm[1]); await env.FLYERS.delete("v:" + fm[1]);
+      return json({ ok: true });
+    }
+    return null;
   }
+  /* ----- the Council's tools (password header checked here) ----- */
   if (path.indexOf("/api/admin/clubs") === 0) {
     const bad = await checkAuth(request, env); if (bad) return bad;
+    const D = await cdb(env);
     if (path === "/api/admin/clubs" && method === "GET") return json(await listClubs(env, true), 200, { "cache-control": "no-store" });
     if (path === "/api/admin/clubs" && method === "POST") {
       const p = parseClub(await readJson(request), true);
       if (p.error) return json({ error: p.error }, 400);
-      const D = await cdb(env);
       const base = slugify(p.f.name);
       let id = base, n = 2;
       while (await D.prepare("SELECT id FROM clubs WHERE id = ?").bind(id).first()) id = base + "-" + n++;
@@ -514,32 +664,81 @@ async function clubRoutes(request, env, path) {
         .bind(id, p.f.name, p.f.kind, p.f.style, p.f.sched, p.f.halls.join(","), p.f.other, p.f.site, p.f.phone, p.f.email, p.f.note, newToken(), ((last && last.m) || 0) + 1, new Date().toISOString(), whoIs(request)).run();
       return json({ ok: true, id });
     }
-    const m = path.match(/^\/api\/admin\/clubs\/([a-z0-9-]+)(\/newkey)?$/);
+    const m = path.match(/^\/api\/admin\/clubs\/([a-z0-9-]+)(\/lessons|\/login)?$/);
     if (m) {
-      const c = await getClubBy(env, "id", m[1]);
-      if (!c) return json({ error: "That club was not found." }, 404);
-      if (m[2] && method === "POST") {
-        const t = newToken();
-        const D = await cdb(env);
-        await D.prepare("UPDATE clubs SET token = ? WHERE id = ?").bind(t, c.id).run();
-        return json({ ok: true, token: t });
-      }
-      if (!m[2] && method === "GET") return json(clubInfo(c, true), 200, { "cache-control": "no-store" });
-      if (!m[2] && method === "PUT") {
+      const row = await D.prepare("SELECT " + CLUB_COLS + " FROM clubs WHERE id = ?").bind(m[1]).first();
+      if (!row) return json({ error: "That club was not found." }, 404);
+      const part = m[2] || "";
+      if (!part && method === "GET") return json(clubInfo(row, await listLessons(env, row.id), true), 200, { "cache-control": "no-store" });
+      if (!part && method === "PUT") {
         const p = parseClub(await readJson(request), true);
         if (p.error) return json({ error: p.error }, 400);
-        await saveClub(env, c.id, p.f, true, whoIs(request));
-        return json({ ok: true, id: c.id });
+        await saveClub(env, row.id, p.f, true, whoIs(request));
+        return json({ ok: true, id: row.id });
       }
-      if (!m[2] && method === "DELETE") {
-        const D = await cdb(env);
-        await D.prepare("DELETE FROM clubs WHERE id = ?").bind(c.id).run();
+      if (!part && method === "DELETE") {
+        await D.prepare("DELETE FROM clubs WHERE id = ?").bind(row.id).run();
+        await D.prepare("DELETE FROM lessons WHERE club = ?").bind(row.id).run();
+        return json({ ok: true });
+      }
+      if (part === "/lessons" && method === "PUT") {
+        const b = await readJson(request);
+        const p = parseLessons(b && b.lessons);
+        if (p.error) return json({ error: p.error }, 400);
+        await saveLessons(env, row.id, p.list);
+        await D.prepare("UPDATE clubs SET updated = ?, by = ? WHERE id = ?").bind(new Date().toISOString(), whoIs(request), row.id).run();
+        return json({ ok: true });
+      }
+      if (part === "/login" && method === "POST") {
+        const b = await readJson(request);
+        const email = (b && b.email) ? cleanEmail(b.email) : row.lemail;
+        if (!email) return json({ error: "Please type the email address of the person who will sign in for this club." }, 400);
+        const other = await D.prepare("SELECT name FROM clubs WHERE lemail = ? AND id <> ?").bind(email, row.id).first();
+        if (other) return json({ error: "That email is already the login for " + other.name + ". Each club needs its own email address." }, 400);
+        const temp = tempPw();
+        await setLogin(env, row.id, email, temp, true);
+        return json({ ok: true, email, temp });
+      }
+      if (part === "/login" && method === "DELETE") {
+        await D.prepare("UPDATE clubs SET lemail = '', lsalt = '', lhash = '', lmust = 0 WHERE id = ?").bind(row.id).run();
         return json({ ok: true });
       }
     }
   }
   return null;
 }
+
+const UPLOAD_JS = `var PDFJS="https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/build/";
+function pdfToPicture(file){
+return import(PDFJS+"pdf.min.mjs").then(function(lib){
+return fetch(PDFJS+"pdf.worker.min.mjs").then(function(r){if(!r.ok)throw new Error("worker");return r.text();}).then(function(code){
+lib.GlobalWorkerOptions.workerSrc=URL.createObjectURL(new Blob([code],{type:"text/javascript"}));
+return file.arrayBuffer();
+}).then(function(buf){return lib.getDocument({data:buf}).promise;}).then(function(doc){return doc.getPage(1);}).then(function(page){
+var v1=page.getViewport({scale:1}),sc=Math.min(3,1600/Math.max(v1.width,v1.height)),vp=page.getViewport({scale:sc});
+var c=document.createElement("canvas");c.width=Math.round(vp.width);c.height=Math.round(vp.height);
+var x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);
+return page.render({canvasContext:x,viewport:vp}).promise.then(function(){
+return new Promise(function(res,rej){c.toBlob(function(b){b?res(new File([b],"flyer.jpg",{type:"image/jpeg"})):rej(new Error("blob"));},"image/jpeg",0.88);});
+});
+});
+});
+}
+function shrink(file){
+return new Promise(function(res){
+if(!/^image\\/(jpeg|png|webp)$/.test(file.type)||(file.size<1400000)){res(file);return;}
+var img=new Image(),u=URL.createObjectURL(file);
+img.onload=function(){
+var max=1800,s=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement("canvas");
+c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);
+var x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);
+c.toBlob(function(b){URL.revokeObjectURL(u);res(b&&b.size<file.size?new File([b],"flyer.jpg",{type:"image/jpeg"}):file);},"image/jpeg",0.86);
+};
+img.onerror=function(){URL.revokeObjectURL(u);res(file);};
+img.src=u;
+});
+}
+`;
 
 /* The look of the private pages (admin and club edit): same colors, letters and square inked buttons as the public site. */
 const FONTS_LINK = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700;800&family=Alegreya+SC:wght@500;700&family=Alegreya+Sans:wght@400;500;700;800&display=swap">';
@@ -596,6 +795,7 @@ a.clubedit{display:inline-block;border:2px solid var(--rule);border-radius:2px;b
 .chk input{margin:3px 0 0;flex:none}
 .chk span small{display:block}
 .linkbox{display:flex;gap:10px}.linkbox input{flex:1;min-width:0}
+a{color:var(--violet)}
 code{font-size:.95em;background:var(--wash);padding:1px 6px;border-radius:2px}
 textarea.box{margin-top:12px;font-size:.95rem}
 [hidden]{display:none!important}
@@ -605,13 +805,48 @@ const CLUB_HTML = `<!DOCTYPE html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Edit club information | Spokane Area Council</title>
+<title>Club page | Spokane Area Council</title>
 ${FONTS_LINK}
-<style>${PRIVATE_CSS}</style></head><body>
-<header><div class="hd"><img src="/logo-header.webp" alt=""><div><h1 id="h1">Club information</h1><p>Spokane Area Square &amp; Folk Dance Association. Changes show on the website right away.</p></div></div></header>
+<style>${PRIVATE_CSS}
+.lrow{border:2px solid var(--line);padding:2px 16px 16px;margin:14px 0;background:var(--bg)}
+.lrow h3{font:800 1.15rem var(--serif);margin:14px 0 0}
+.who{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:0 0 20px}
+.who p{margin:0}
+textarea{min-height:90px}
+</style></head><body>
+<header><div class="hd"><img src="/logo-header.webp" alt=""><div><h1 id="h1">Club page</h1><p>Spokane Area Square &amp; Folk Dance Association. Changes show on the website right away.</p></div></div></header>
 <main>
 <div class="msg err" id="fatal" hidden></div>
-<form class="card" id="f" hidden>
+
+<section class="card" id="loginCard" hidden>
+<h2>Club login</h2>
+<p class="hint" style="margin-top:0">For the person your club chose to keep its information up to date.</p>
+<form id="lf">
+<label for="le">Email</label>
+<input type="email" id="le" autocomplete="username" autocapitalize="off" required>
+<label for="lp">Password</label>
+<div class="pwrow"><input type="password" id="lp" autocomplete="current-password" required><button type="button" class="light" id="lshow" aria-pressed="false">Show</button></div>
+<p style="margin:16px 0 0"><button type="submit" id="lgo">Sign in</button></p>
+<div class="msg err" id="lmsg" hidden></div>
+</form>
+<p class="hint">Forgot your password? Ask the Council webmaster to reset it for you.</p>
+</section>
+
+<section class="card" id="mustCard" hidden>
+<h2>Welcome! Please choose your own password</h2>
+<p class="hint" style="margin-top:0">The password you were given is only for your first sign in. Choose a new one that only you will know.</p>
+<label for="mp1">New password <small>(at least 12 letters or numbers)</small></label>
+<input type="password" id="mp1" autocomplete="new-password">
+<label for="mp2">Type it again</label>
+<input type="password" id="mp2" autocomplete="new-password">
+<p style="margin:16px 0 0"><button type="button" id="mgo">Save my password</button></p>
+<div class="msg err" id="mmsg" hidden></div>
+</section>
+
+<div id="portal" hidden>
+<div class="who" id="signed" hidden><p>Signed in as <b id="signedName"></b></p><button type="button" class="light small" id="signout">Sign out</button></div>
+
+<form class="card" id="f">
 <h2 id="h2">Your club</h2>
 <div id="adminOnly" hidden>
 <label for="name">Club name</label><input type="text" id="name" maxlength="60">
@@ -634,47 +869,134 @@ ${FONTS_LINK}
 <label for="note">A short note <small>(optional, up to 200 letters, for example: New dancers welcome, first night free)</small></label>
 <textarea id="note" maxlength="200" rows="2"></textarea>
 <p class="hint"><b>Everything you type here is shown to the public</b> on the Clubs page. Leave a box empty to hide it.</p>
-<p style="margin:18px 0 0"><button type="submit" id="save">Save changes</button></p>
+<p style="margin:18px 0 0"><button type="submit" id="save">Save club information</button></p>
 <div class="msg" id="msg" hidden></div>
 <p class="hint" id="seeIt" hidden><a href="/clubs" id="seeLink">See it on the Clubs page</a></p>
 </form>
+
+<section class="card" id="lessonsCard">
+<h2>Beginner lessons</h2>
+<p class="hint" style="margin-top:0">These classes are shown in the table on the Learn to Dance page. Add one box for each class your club teaches. If your club has no beginner class right now, remove them all and save.</p>
+<div id="lessons"></div>
+<p style="margin:14px 0 0"><button type="button" class="light" id="addLesson">Add a class</button> <button type="button" id="saveLessons">Save classes</button></p>
+<div class="msg" id="lmsg2" hidden></div>
+<p class="hint" id="seeLearn" hidden><a href="/learn">See it on the Learn page</a></p>
+</section>
+
+<section class="card" id="flyerCard">
+<h2>Post a flyer for your club</h2>
+<form id="ff">
+<label for="fl_title">Title <small>(for example, Spring Fling Dance)</small></label>
+<input type="text" id="fl_title" maxlength="80" required>
+<div class="row">
+<div><label for="fl_type">Type</label><select id="fl_type"><option>Dance</option><option>Lessons</option><option>Special event</option></select></div>
+<div><label for="fl_date">Event date</label><input type="date" id="fl_date" required></div>
+</div>
+<label for="fl_end">Last day <small>(only if the event lasts more than one day)</small></label>
+<input type="date" id="fl_end">
+<label for="fl_where">Where <small>(optional)</small></label>
+<input type="text" id="fl_where" maxlength="100">
+<label for="fl_file">Flyer picture or PDF</label>
+<input type="file" id="fl_file" accept="image/*,application/pdf" required>
+<p class="hint">Pictures from your phone are shrunk for you. PDFs must be under 5 MB. Your flyer goes on the Flyers page right away with your club's name, and comes down by itself the day after the event.</p>
+<p style="margin:16px 0 0"><button type="submit" id="fl_post">Post flyer</button></p>
+<div class="msg" id="flMsg" hidden></div>
+</form>
+<h2 style="margin-top:26px">Your flyers on the website now</h2>
+<div id="flList"><p class="hint">Loading...</p></div>
+</section>
+
+<section class="card" id="pwCard">
+<h2>Change my password</h2>
+<label for="cp1">New password <small>(at least 12 letters or numbers)</small></label>
+<input type="password" id="cp1" autocomplete="new-password">
+<label for="cp2">Type it again</label>
+<input type="password" id="cp2" autocomplete="new-password">
+<p style="margin:16px 0 0"><button type="button" class="light" id="cpgo">Change my password</button></p>
+<div class="msg" id="cpmsg" hidden></div>
+</section>
+
 <section class="card" id="adminBox" hidden>
 <h2>Admin tools</h2>
-<span class="lab" style="margin-top:0">This club's private edit link <small>(send it to the club)</small></span>
-<div class="linkbox"><input type="text" id="elink" readonly><button type="button" class="light" id="copy">Copy</button></div>
-<div class="row"><button type="button" class="light" id="newkey">Make a new link</button><button type="button" class="del" id="del">Delete this club</button><a class="btn light" href="/admin">Back to admin</a></div>
-<p class="hint">A new link stops the old one from working. Use it if a link was sent to the wrong person.</p>
+<span class="lab" style="margin-top:0">Login for this club</span>
+<p class="hint" id="loginState" style="margin-top:0"></p>
+<label for="lemailA">Email of the person who will sign in for this club</label>
+<input type="email" id="lemailA" autocapitalize="off">
+<p style="margin:14px 0 0"><button type="button" id="mkLogin">Create login (or new temporary password)</button> <button type="button" class="del" id="rmLogin">Remove login</button></p>
+<div class="msg ok" id="tempBox" hidden>
+<p style="margin:0 0 8px">Temporary password: <b id="tempPw"></b>. It is shown only now. It works once: the person must choose their own password the first time they sign in.</p>
+<textarea id="invite" class="box" rows="10" readonly></textarea>
+<p style="margin:10px 0 0"><button type="button" class="light" id="copyInvite">Copy this message</button></p>
+</div>
+<hr style="border:0;border-top:1px solid var(--line);margin:22px 0">
+<p style="margin:0"><button type="button" class="del" id="del">Delete this club</button> <a class="btn light" href="/admin">Back to admin</a></p>
 </section>
+</div>
 </main>
 <script>
 (function(){
 var $=function(i){return document.getElementById(i);};
-var q=new URLSearchParams(location.search),key=q.get("key")||"",cid=q.get("id")||"",isNew=q.get("new")==="1";
+var q=new URLSearchParams(location.search),cid=q.get("id")||"",isNew=q.get("new")==="1";
+var admin=!!(cid||isNew);
 var pw=sessionStorage.getItem("fpw")||"";
-var admin=!key&&(!!cid||isNew);
+var ce=sessionStorage.getItem("cem")||"",cp=sessionStorage.getItem("cpw")||"";
+var club=null,info=null;
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
+function show(el,t,cls){el.hidden=false;el.textContent=t;el.className="msg "+cls;}
 function api(path,method,body){
-var h={"content-type":"application/json"};if(admin)h["x-admin-password"]=pw;else h["x-club-key"]=key;
-return fetch(path,{method:method||"GET",headers:h,body:body?JSON.stringify(body):undefined}).then(function(r){return r.json().catch(function(){return {};}).then(function(d){if(!r.ok)throw new Error(d.error||"Something went wrong. Please try again.");return d;});});
+var h={};
+if(admin)h["x-admin-password"]=pw;else{h["x-club-email"]=encodeURIComponent(ce);h["x-club-password"]=encodeURIComponent(cp);}
+var isForm=typeof FormData!=="undefined"&&body instanceof FormData;
+if(body&&!isForm)h["content-type"]="application/json";
+return fetch(path,{method:method||"GET",headers:h,body:body?(isForm?body:JSON.stringify(body)):undefined}).then(function(r){return r.json().catch(function(){return {};}).then(function(d){if(!r.ok){var e=new Error(d.error||"Something went wrong. Please try again.");e.status=r.status;e.data=d;throw e;}return d;});});
 }
-function fatal(t){$("fatal").hidden=false;$("fatal").textContent=t;$("f").hidden=true;}
-var club=null;
+function fatal(t){$("fatal").hidden=false;$("fatal").textContent=t;["loginCard","mustCard","portal"].forEach(function(i){$(i).hidden=true;});}
+function showOnly(id){["loginCard","mustCard","portal"].forEach(function(i){$(i).hidden=i!==id;});}
+${UPLOAD_JS}
+
+/* ---------- club information ---------- */
+function checked(n){return Array.prototype.map.call(document.querySelectorAll('input[name="'+n+'"]:checked'),function(x){return x.value;});}
+function hallOptions(sel){return '<option value="">Somewhere else, or ask the club</option>'+info.halls.map(function(h){return '<option value="'+esc(h.id)+'"'+(sel===h.id?' selected':'')+'>'+esc(h.name)+'</option>';}).join("");}
+function lessonRow(l,i){
+var dows=info.dows.map(function(d,k){return '<option value="'+k+'"'+(+l.dow===k?' selected':'')+'>'+d+'</option>';}).join("");
+return '<div class="lrow" data-i="'+i+'"><h3>Class '+(i+1)+'</h3>'+
+'<div class="row"><div><label for="ld'+i+'">Night</label><select id="ld'+i+'" class="l-dow">'+dows+'</select></div><div><label for="ls'+i+'">Starting <small>(for example: from Jan 13)</small></label><input id="ls'+i+'" class="l-starts" maxlength="30" value="'+esc(l.starts||"")+'"></div></div>'+
+'<div class="row"><div><label for="lt'+i+'">Time <small>(for example: 7&ndash;8:30 pm)</small></label><input id="lt'+i+'" class="l-time" maxlength="30" value="'+esc(l.time||"")+'"></div><div><label for="lc'+i+'">Cost <small>(for example: $5 / lesson)</small></label><input id="lc'+i+'" class="l-cost" maxlength="60" value="'+esc(l.cost||"")+'"></div></div>'+
+'<label for="lk'+i+'">Class <small>(for example: Beginning square dance)</small></label><input id="lk'+i+'" class="l-cls" maxlength="100" value="'+esc(l.cls||"")+'">'+
+'<label for="lh'+i+'">Where</label><select id="lh'+i+'" class="l-hall">'+hallOptions(l.hall||"")+'</select>'+
+'<input class="l-other" maxlength="80" aria-label="Another place, if it is not in the list" placeholder="Not in the list? Type the place and address" value="'+esc(l.other||"")+'" style="margin-top:8px">'+
+'<label for="lx'+i+'">Special offer <small>(optional, shown in bold, for example: First lesson is free)</small></label><input id="lx'+i+'" class="l-deal" maxlength="60" value="'+esc(l.deal||"")+'">'+
+'<p style="margin:14px 0 0"><button type="button" class="del small l-del">Remove this class</button></p></div>';
+}
+function collectLessons(){
+return Array.prototype.map.call(document.querySelectorAll("#lessons .lrow"),function(r){var g=function(c){return r.querySelector(c).value;};
+return {dow:g(".l-dow"),starts:g(".l-starts"),time:g(".l-time"),cost:g(".l-cost"),cls:g(".l-cls"),hall:g(".l-hall"),other:g(".l-other"),deal:g(".l-deal")};});
+}
+function drawLessons(list){
+$("lessons").innerHTML=list.length?list.map(lessonRow).join(""):'<p class="hint">No classes listed yet. Press "Add a class" to add one.</p>';
+}
 function fill(d){
-club=d.club;
+info=d;club=d.club;
 $("h1").textContent=club.name||"New club";
 $("h2").textContent=admin?(isNew?"Add a club":"Edit this club"):"Your club";
 $("name").value=club.name||"";$("style").value=club.style||"";$("sched").value=club.sched||"";$("other").value=club.other||"";
 $("site").value=club.site||"";$("phone").value=club.phone||"";$("email").value=club.email||"";$("note").value=club.note||"";
 $("halls").innerHTML=d.halls.map(function(h){return '<label class="chk"><input type="checkbox" name="hall" value="'+esc(h.id)+'"'+(club.halls.indexOf(h.id)>-1?' checked':'')+'><span>'+esc(h.name)+'<small>'+esc(h.address)+'</small></span></label>';}).join("");
+drawLessons(d.lessons||[]);
+$("lessonsCard").hidden=isNew;
+$("flyerCard").hidden=admin;$("pwCard").hidden=admin;
 if(admin){
 $("adminOnly").hidden=false;$("name").required=true;
 var ks=(club.kind||"").split(" ");
 $("kinds").innerHTML=d.kinds.map(function(k){return '<label class="chk"><input type="checkbox" name="kind" value="'+k[0]+'"'+(ks.indexOf(k[0])>-1?' checked':'')+'><span>'+esc(k[1])+'</span></label>';}).join("");
-if(!isNew){$("adminBox").hidden=false;$("elink").value=location.origin+"/club-edit?key="+club.token;}
+$("adminBox").hidden=isNew;
+if(!isNew)drawLogin(d.login);
+}else{
+$("signed").hidden=false;$("signedName").textContent=club.name;
+loadFlyers();
 }
-$("f").hidden=false;
+showOnly("portal");
 }
-function checked(n){return Array.prototype.map.call(document.querySelectorAll('input[name="'+n+'"]:checked'),function(x){return x.value;});}
 $("f").addEventListener("submit",function(e){
 e.preventDefault();
 var b=$("save");b.disabled=true;$("msg").hidden=true;
@@ -683,29 +1005,130 @@ if(admin){body.name=$("name").value;body.kind=checked("kind");}
 var p=admin?(isNew?api("/api/admin/clubs","POST",body):api("/api/admin/clubs/"+encodeURIComponent(cid),"PUT",body)):api("/api/club/me","POST",body);
 p.then(function(d){
 if(admin&&isNew){location.href="/club-edit?id="+encodeURIComponent(d.id);return;}
-$("msg").className="msg ok";$("msg").hidden=false;$("msg").textContent="Saved. The change is on the website now.";
+show($("msg"),"Saved. The change is on the website now.","ok");
 $("seeIt").hidden=false;$("seeLink").href="/clubs#club-"+encodeURIComponent(d.id);
 if(admin)$("h1").textContent=$("name").value;
-}).catch(function(er){$("msg").className="msg err";$("msg").hidden=false;$("msg").textContent=er.message;}).then(function(){b.disabled=false;});
+}).catch(function(er){show($("msg"),er.message,"err");}).then(function(){b.disabled=false;});
 });
+
+/* ---------- lessons ---------- */
+$("addLesson").addEventListener("click",function(){
+var list=collectLessons();
+if(list.length>=8){show($("lmsg2"),"Eight classes is the most that fits. Please remove one first.","err");return;}
+list.push({dow:0,starts:"",time:"",cost:"",cls:"",hall:(club.halls&&club.halls[0])||"",other:"",deal:""});
+drawLessons(list);
+var rows=document.querySelectorAll("#lessons .lrow");rows[rows.length-1].querySelector("select").focus();
+});
+$("lessons").addEventListener("click",function(e){
+var b=e.target.closest(".l-del");if(!b)return;
+var list=collectLessons();list.splice(+b.closest(".lrow").getAttribute("data-i"),1);drawLessons(list);
+});
+$("saveLessons").addEventListener("click",function(){
+var b=this;b.disabled=true;$("lmsg2").hidden=true;
+var body={lessons:collectLessons()};
+(admin?api("/api/admin/clubs/"+encodeURIComponent(cid)+"/lessons","PUT",body):api("/api/club/lessons","POST",body)).then(function(){
+show($("lmsg2"),"Saved. The Learn page is updated now.","ok");$("seeLearn").hidden=false;
+}).catch(function(er){show($("lmsg2"),er.message,"err");}).then(function(){b.disabled=false;});
+});
+
+/* ---------- flyers (club mode) ---------- */
+function nice(d){var p=d.split("-");return new Date(+p[0],+p[1]-1,+p[2]).toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric",year:"numeric"});}
+function loadFlyers(){
+return api("/api/club/flyers").then(function(list){
+$("flList").innerHTML=list.length?list.map(function(f){
+var th=(f.pdf&&!f.preview)?'<div class="pdfbox">PDF</div>':'<img src="'+esc(f.preview||f.file)+'" alt="">';
+return '<div class="item">'+th+'<div class="t"><b>'+esc(f.title)+'</b><span>'+esc(f.type)+' &middot; '+nice(f.date)+(f.end?' to '+nice(f.end):'')+'</span></div><button class="del small" type="button" data-id="'+esc(f.id)+'" data-t="'+esc(f.title)+'">Delete</button></div>';
+}).join(""):'<p class="hint">No flyers from your club are up right now.</p>';
+}).catch(function(){});
+}
+$("flList").addEventListener("click",function(e){
+var b=e.target.closest("button.del");if(!b)return;
+if(!confirm("Take down '"+b.getAttribute("data-t")+"'?"))return;
+b.disabled=true;
+api("/api/club/flyers/"+encodeURIComponent(b.getAttribute("data-id")),"DELETE").then(loadFlyers).catch(function(er){alert(er.message);b.disabled=false;});
+});
+$("ff").addEventListener("submit",function(e){
+e.preventDefault();
+var f=$("fl_file").files[0];if(!f)return;
+var btn=$("fl_post");btn.disabled=true;btn.textContent="Posting...";$("flMsg").hidden=true;
+(f.type==="application/pdf"?pdfToPicture(f).then(function(pv){return {file:f,preview:pv};},function(){return {file:f,preview:null};}):shrink(f).then(function(x){return {file:x,preview:null};})).then(function(o){
+var fd=new FormData();
+if(o.preview)fd.append("preview",o.preview,"preview.jpg");
+fd.append("title",$("fl_title").value);fd.append("type",$("fl_type").value);fd.append("date",$("fl_date").value);
+fd.append("end",$("fl_end").value);fd.append("where",$("fl_where").value);fd.append("file",o.file,o.file.name||"flyer");
+return api("/api/club/flyers","POST",fd);
+}).then(function(){
+show($("flMsg"),"Done! Your flyer is on the Flyers page. It can take up to a minute to show.","ok");
+$("ff").reset();return loadFlyers();
+}).catch(function(er){show($("flMsg"),er.message,"err");}).then(function(){btn.disabled=false;btn.textContent="Post flyer";});
+});
+
+/* ---------- sign in, password ---------- */
+function signOut(){sessionStorage.removeItem("cem");sessionStorage.removeItem("cpw");ce="";cp="";$("lp").value="";$("fatal").hidden=true;showOnly("loginCard");}
+function enter(){
+api("/api/club/me").then(function(d){
+if(d.mustChange){showOnly("mustCard");return;}
+fill(d);
+}).catch(function(er){
+if(er.status===401||er.status===429){sessionStorage.removeItem("cem");sessionStorage.removeItem("cpw");ce="";cp="";showOnly("loginCard");show($("lmsg"),er.message,"err");}
+else fatal(er.message);
+});
+}
+$("lf").addEventListener("submit",function(e){
+e.preventDefault();
+ce=$("le").value.trim().toLowerCase();cp=$("lp").value;
+var b=$("lgo");b.disabled=true;$("lmsg").hidden=true;
+api("/api/club/login","POST").then(function(){
+sessionStorage.setItem("cem",ce);sessionStorage.setItem("cpw",cp);enter();
+}).catch(function(er){show($("lmsg"),er.message,"err");}).then(function(){b.disabled=false;});
+});
+$("lshow").addEventListener("click",function(){var h=$("lp").type==="password";$("lp").type=h?"text":"password";this.textContent=h?"Hide":"Show";this.setAttribute("aria-pressed",h?"true":"false");});
+$("signout").addEventListener("click",signOut);
+function changePw(a,b,msg,done){
+if(a!==b){show(msg,"The two passwords are not the same.","err");return;}
+api("/api/club/password","POST",{next:a}).then(function(){cp=a;sessionStorage.setItem("cpw",a);done();}).catch(function(er){show(msg,er.message,"err");});
+}
+$("mgo").addEventListener("click",function(){changePw($("mp1").value,$("mp2").value,$("mmsg"),function(){$("mp1").value="";$("mp2").value="";enter();});});
+$("cpgo").addEventListener("click",function(){changePw($("cp1").value,$("cp2").value,$("cpmsg"),function(){$("cp1").value="";$("cp2").value="";show($("cpmsg"),"Done. Your password is changed. Please remember it.","ok");});});
+
+/* ---------- admin tools ---------- */
+function drawLogin(l){
+l=l||{};
+$("loginState").textContent=l.email?("Login email: "+l.email+(l.hasPw?(l.must?" (has not signed in yet, still on the temporary password)":(l.last?" (last signed in "+nice(l.last.slice(0,10))+")":"")):"")):"No login yet. Type the email of the person who will keep this club up to date.";
+$("lemailA").value=l.email||"";
+$("rmLogin").hidden=!l.email;
+}
 if(admin){
-$("copy").addEventListener("click",function(){var i=$("elink");i.select();var done=function(){$("copy").textContent="Copied!";setTimeout(function(){$("copy").textContent="Copy";},1800);};
-if(navigator.clipboard)navigator.clipboard.writeText(i.value).then(done,function(){document.execCommand("copy");done();});else{document.execCommand("copy");done();}});
-$("newkey").addEventListener("click",function(){
-if(!confirm("Make a new link? The old link will stop working."))return;
-api("/api/admin/clubs/"+encodeURIComponent(cid)+"/newkey","POST").then(function(d){$("elink").value=location.origin+"/club-edit?key="+d.token;}).catch(function(er){alert(er.message);});
+$("mkLogin").addEventListener("click",function(){
+var b=this,em=$("lemailA").value.trim();
+if(!em){show($("fatal"),"Please type the person's email address first.","err");return;}
+$("fatal").hidden=true;b.disabled=true;
+api("/api/admin/clubs/"+encodeURIComponent(cid)+"/login","POST",{email:em}).then(function(d){
+$("tempPw").textContent=d.temp;
+$("invite").value="Hello! Here is the login for "+club.name+" on the Spokane Area Council website, so your club can keep its information up to date.\\n\\nSign in at: "+location.origin+"/club\\nEmail: "+d.email+"\\nTemporary password: "+d.temp+"\\n\\nThe first time you sign in you will choose your own password. After that you can update your club's information and beginner lessons, and post flyers for your club's events.";
+$("tempBox").hidden=false;
+drawLogin({email:d.email,hasPw:true,must:true});
+}).catch(function(er){alert(er.message);}).then(function(){b.disabled=false;});
+});
+$("copyInvite").addEventListener("click",function(){var t=$("invite");t.select();var done=function(){$("copyInvite").textContent="Copied!";setTimeout(function(){$("copyInvite").textContent="Copy this message";},1800);};
+if(navigator.clipboard)navigator.clipboard.writeText(t.value).then(done,function(){document.execCommand("copy");done();});else{document.execCommand("copy");done();}});
+$("rmLogin").addEventListener("click",function(){
+if(!confirm("Remove the login for this club? Nobody will be able to sign in for it until you create a new one."))return;
+api("/api/admin/clubs/"+encodeURIComponent(cid)+"/login","DELETE").then(function(){$("tempBox").hidden=true;drawLogin({});}).catch(function(er){alert(er.message);});
 });
 $("del").addEventListener("click",function(){
-if(!confirm("Delete \\""+(club&&club.name)+"\\" from the website? This cannot be undone."))return;
+if(!confirm("Delete '"+(club&&club.name)+"' from the website? This cannot be undone."))return;
 api("/api/admin/clubs/"+encodeURIComponent(cid),"DELETE").then(function(){location.href="/admin";}).catch(function(er){alert(er.message);});
 });
 }
+
+/* ---------- start ---------- */
 if(admin){
 if(!pw){fatal("Please open this page from the admin page, so it knows the Council password.");var a=document.createElement("p");a.innerHTML='<a href="/admin">Go to the admin page</a>';$("fatal").appendChild(a);}
-else if(isNew){fill({club:{name:"",kind:"square",style:"",sched:"",halls:[],other:"",site:"",phone:"",email:"",note:"",token:""},halls:HALLS_LIST,kinds:KINDS_LIST});}
+else if(isNew){info={halls:HALLS_LIST,kinds:KINDS_LIST,dows:DOWS_LIST};fill({club:{name:"",kind:"square",style:"",sched:"",halls:[],other:"",site:"",phone:"",email:"",note:""},halls:HALLS_LIST,kinds:KINDS_LIST,dows:DOWS_LIST,lessons:[]});}
 else api("/api/admin/clubs/"+encodeURIComponent(cid)).then(fill).catch(function(er){fatal(er.message);});
-}else if(key){api("/api/club/me").then(fill).catch(function(er){fatal(er.message);});}
-else fatal("This page needs the private link the Council sent to your club.");
+}else if(ce&&cp){enter();}
+else showOnly("loginCard");
 })();
 </script>
 </body></html>`;
@@ -721,11 +1144,12 @@ export default {
       });
     }
 
-    if (path === "/club-edit") {
-      const page = CLUB_HTML.replace("HALLS_LIST", () => JSON.stringify(HALLS.map((h) => ({ id: h.id, name: h.name, address: h.street + ", " + h.city })))).replace("KINDS_LIST", () => JSON.stringify(KINDS));
+    if (path === "/club-edit" || path === "/club") {
+      const page = CLUB_HTML.replace(/HALLS_LIST/g, () => JSON.stringify(HALLS.map((h) => ({ id: h.id, name: h.name, address: h.street + ", " + h.city })))).replace(/KINDS_LIST/g, () => JSON.stringify(KINDS)).replace(/DOWS_LIST/g, () => JSON.stringify(DOWS));
       return new Response(page, { headers: { "content-type": "text/html; charset=utf-8", "x-robots-tag": "noindex, nofollow", "cache-control": "no-store", "referrer-policy": "no-referrer" } });
     }
     if ((path === "/clubs" || path === "/clubs.html") && (request.method === "GET" || request.method === "HEAD")) return clubsPage(request, env);
+    if ((path === "/learn" || path === "/learn.html") && (request.method === "GET" || request.method === "HEAD")) return learnPage(request, env);
 
     if (path === "/api/flyers" && request.method === "GET") {
       return json(await listFlyers(env), 200, { "cache-control": "no-store" });
@@ -868,9 +1292,8 @@ ${FONTS_LINK}
 <section class="card">
 <h2>Clubs</h2>
 <div id="clubsList"><p class="hint">Loading...</p></div>
-<p style="margin:16px 0 0"><a class="clubbtn" href="/club-edit?new=1">Add a club</a> <button class="light" id="allLinks" type="button">Show all edit links</button></p>
-<textarea id="linksBox" class="box" rows="8" readonly hidden></textarea>
-<p class="hint">Each club has its own private link for editing its own information. Their changes show on the website right away. <b>Edit</b> lets you change anything for any club.</p>
+<p style="margin:16px 0 0"><a class="clubbtn" href="/club-edit?new=1">Add a club</a></p>
+<p class="hint">Each club has one person who signs in at <b>/club</b> to keep the club's information, beginner lessons and flyers up to date. Their changes show on the website right away. <b>Edit</b> lets you change anything for any club and set up that person's login.</p>
 </section>
 <section class="card">
 <h2>Daily email</h2>
@@ -951,22 +1374,12 @@ api("/api/admin/password/reset",{method:"POST",headers:{"content-type":"applicat
 });
 function loadClubs(){
 return api("/api/admin/clubs").then(function(list){
-window.__clubs=list;
 $("clubsList").innerHTML=list.length?list.map(function(c){
-return '<div class="item"><div class="t"><b>'+esc(c.name)+'</b><span>'+esc(c.style)+(c.sched?' &middot; '+esc(c.sched):'')+(c.updated?' &middot; changed '+nice(c.updated.slice(0,10))+(c.by?' by '+esc(c.by):''):'')+'</span></div><a class="clubedit" href="/club-edit?id='+encodeURIComponent(c.id)+'">Edit</a><button class="light small" type="button" data-copy="'+esc(c.token)+'">Copy link</button></div>';
+var st=c.login?(c.hasPw?(c.must?'Login set up, not signed in yet':(c.last?'Last signed in '+nice(c.last.slice(0,10)):'Login set up')):'No login'):'No login yet';
+return '<div class="item"><div class="t"><b>'+esc(c.name)+'</b><span>'+esc(c.style)+(c.sched?' &middot; '+esc(c.sched):'')+(c.updated?' &middot; changed '+nice(c.updated.slice(0,10))+(c.by?' by '+esc(c.by):''):'')+'</span><span>'+esc(st)+(c.login?' &middot; '+esc(c.login):'')+'</span></div><a class="clubedit" href="/club-edit?id='+encodeURIComponent(c.id)+'">Edit</a></div>';
 }).join(""):'<p class="hint">No clubs yet.</p>';
 });
 }
-$("clubsList").addEventListener("click",function(e){
-var b=e.target.closest("button[data-copy]");if(!b)return;
-var url=location.origin+"/club-edit?key="+b.getAttribute("data-copy");
-var done=function(){b.textContent="Copied!";setTimeout(function(){b.textContent="Copy link";},1800);};
-if(navigator.clipboard)navigator.clipboard.writeText(url).then(done,function(){prompt("Copy this link:",url);});else prompt("Copy this link:",url);
-});
-$("allLinks").addEventListener("click",function(){
-var box=$("linksBox");box.hidden=!box.hidden;
-if(!box.hidden){box.value=(window.__clubs||[]).map(function(c){return c.name+"\\n"+location.origin+"/club-edit?key="+c.token;}).join("\\n\\n");box.select();}
-});
 function unlock(){
 $("loginMsg").hidden=true;
 load().then(loadClubs).then(loadMe).catch(function(e){sessionStorage.removeItem("fpw");$("login").hidden=false;$("app").hidden=true;show($("loginMsg"),e.message,"err");});
@@ -1002,37 +1415,7 @@ $("testmail").addEventListener("click",function(){
 var b=this;b.disabled=true;$("mailMsg").hidden=true;
 api("/api/admin/test-email",{method:"POST"}).then(function(){show($("mailMsg"),"Sent! Check your inbox (and spam folder) for the test email.","ok");}).catch(function(er){show($("mailMsg"),er.message,"err");}).then(function(){b.disabled=false;});
 });
-var PDFJS="https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/build/";
-function pdfToPicture(file){
-return import(PDFJS+"pdf.min.mjs").then(function(lib){
-return fetch(PDFJS+"pdf.worker.min.mjs").then(function(r){if(!r.ok)throw new Error("worker");return r.text();}).then(function(code){
-lib.GlobalWorkerOptions.workerSrc=URL.createObjectURL(new Blob([code],{type:"text/javascript"}));
-return file.arrayBuffer();
-}).then(function(buf){return lib.getDocument({data:buf}).promise;}).then(function(doc){return doc.getPage(1);}).then(function(page){
-var v1=page.getViewport({scale:1}),sc=Math.min(3,1600/Math.max(v1.width,v1.height)),vp=page.getViewport({scale:sc});
-var c=document.createElement("canvas");c.width=Math.round(vp.width);c.height=Math.round(vp.height);
-var x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);
-return page.render({canvasContext:x,viewport:vp}).promise.then(function(){
-return new Promise(function(res,rej){c.toBlob(function(b){b?res(new File([b],"flyer.jpg",{type:"image/jpeg"})):rej(new Error("blob"));},"image/jpeg",0.88);});
-});
-});
-});
-}
-function shrink(file){
-return new Promise(function(res){
-if(!/^image\\/(jpeg|png|webp)$/.test(file.type)||(file.size<1400000)){res(file);return;}
-var img=new Image(),u=URL.createObjectURL(file);
-img.onload=function(){
-var max=1800,s=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement("canvas");
-c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);
-var x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);
-c.toBlob(function(b){URL.revokeObjectURL(u);res(b&&b.size<file.size?new File([b],"flyer.jpg",{type:"image/jpeg"}):file);},"image/jpeg",0.86);
-};
-img.onerror=function(){URL.revokeObjectURL(u);res(file);};
-img.src=u;
-});
-}
-$("f").addEventListener("submit",function(e){
+${UPLOAD_JS}$("f").addEventListener("submit",function(e){
 e.preventDefault();
 var f=$("file").files[0];if(!f)return;
 var btn=$("post");btn.disabled=true;btn.textContent="Posting...";$("msg").hidden=true;
