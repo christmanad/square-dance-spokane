@@ -3,6 +3,8 @@
    - /api/flyers          list of current flyers, used by the Flyers page
    - /api/flyers/ID/file  one flyer picture or PDF
    - /api/submit          public "send us a flyer" form (goes to a waiting list first)
+   - /clubs               the Clubs page, filled in from the club list kept in the database
+   - /club-edit           where a club (with its private link) or the Council edits club information
    - every day at 8 pm Spokane time: an email if any flyers are waiting for approval
    Flyers are removed automatically the day after the event.
    All other addresses are served from the public folder as usual. */
@@ -221,6 +223,403 @@ async function sendFile(id, env, kind, download, admin) {
   return new Response(body, { headers });
 }
 
+
+/* ================= CLUBS ================= */
+/* The dance halls. Each club picks from this list, so every hall name links to the same map address. */
+const HALLS = [
+  { id: "wdc", name: "Western Dance Center", street: "1901 N Sullivan Rd", city: "Spokane Valley, WA 99216" },
+  { id: "nsdc", name: "North Spokane Dance Center", street: "7424 N Freya St", city: "Spokane, WA 99217" },
+  { id: "esg", name: "East Spokane Grange", street: "1621 N Park Rd", city: "Spokane Valley, WA 99212" },
+  { id: "hfc", name: "Harding Family Center", street: "411 N 15th St", city: "Coeur d’Alene, ID 83814" },
+  { id: "sph", name: "Sandpoint Community Hall", street: "204 S 1st Ave", city: "Sandpoint, ID" },
+  { id: "twc", name: "Twin City Square & Round Dance Center", street: "2130 5th Ave", city: "Clarkston, WA 99403" },
+];
+const KINDS = [["square", "Square"], ["round", "Round"], ["line", "Line"], ["clog", "Clogging"]];
+/* The clubs as they were when this feature was built. Used once, to fill an empty table. */
+const SEED = [{"id":"coeurly-qs","name":"Coeurly Qs","kind":"square","style":"Mainstream squares","sched":"1st Saturday","halls":["hfc"],"other":"","site":""},{"id":"wild-rose-ramblers","name":"Wild Rose Ramblers","kind":"square","style":"Square dance","sched":"1st Saturday","halls":["nsdc"],"other":"","site":"https://wildroseramblers.org/"},{"id":"diamond-squares","name":"Diamond Squares","kind":"square","style":"Mainstream squares","sched":"2nd Saturday","halls":["wdc"],"other":"","site":""},{"id":"model-t-squares","name":"Model T Squares","kind":"square","style":"Mainstream squares","sched":"3rd Saturday","halls":["nsdc"],"other":"","site":""},{"id":"star-shooters","name":"Star Shooters","kind":"square","style":"Mainstream squares","sched":"4th Saturday","halls":["wdc"],"other":"","site":""},{"id":"valley-cross-trailers","name":"Valley Cross Trailers","kind":"square","style":"Plus (3rd Fri) and Mainstream (4th Fri)","sched":"Fridays","halls":["wdc"],"other":"","site":""},{"id":"octoplus","name":"Octoplus","kind":"square","style":"Plus Squares DBD Workshop/Dance","sched":"Tuesdays, year-round","halls":["esg"],"other":"","site":""},{"id":"hoodoo-valley-hoedowners","name":"Hoodoo Valley Hoedowners","kind":"square","style":"Mainstream squares","sched":"Dates vary, contact club","halls":["sph"],"other":"","site":""},{"id":"twin-city-twirlers","name":"Twin City Twirlers","kind":"square round","style":"Mainstream squares and rounds","sched":"1st & 3rd Saturdays","halls":["twc"],"other":"","site":"http://www.twincitytwirlers.com/"},{"id":"roundup-workshop","name":"Roundup Workshop","kind":"round","style":"Round dance","sched":"Tuesdays","halls":["wdc"],"other":"","site":""},{"id":"spokane-carousels","name":"Spokane Carousels","kind":"round","style":"Round dance","sched":"First three Thursdays","halls":["esg"],"other":"","site":""},{"id":"wag-arounds","name":"Wag Arounds","kind":"round","style":"Round dance, Phases 2–5","sched":"1st Sunday and 2nd Friday","halls":["wdc"],"other":"","site":""},{"id":"jamm-country-line-dancers","name":"JAMM Country Line Dancers","kind":"line","style":"Western line dancing","sched":"Mon, Tue and Fri","halls":["nsdc","wdc"],"other":"","site":"https://www.jammcountrylinedancing.com/"},{"id":"heart-beats","name":"Heart Beats","kind":"clog","style":"Clogging","sched":"Wednesday mornings","halls":[],"other":"Deer Park, WA","site":""}];
+
+const CLUB_COLS = "id, name, kind, style, sched, halls, other, site, phone, email, note, token, pos, updated";
+let clubsReady = null;
+async function cdb(env) {
+  const D = await db(env);
+  if (clubsReady !== env.DB) {
+    const had = await D.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'clubs'").first();
+    await D.prepare("CREATE TABLE IF NOT EXISTS clubs (id TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL DEFAULT '', style TEXT NOT NULL DEFAULT '', sched TEXT NOT NULL DEFAULT '', halls TEXT NOT NULL DEFAULT '', other TEXT NOT NULL DEFAULT '', site TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '', email TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', token TEXT NOT NULL, pos INTEGER NOT NULL DEFAULT 0, updated TEXT NOT NULL DEFAULT '')").run();
+    if (!had) {
+      for (let i = 0; i < SEED.length; i++) {
+        const s = SEED[i];
+        await D.prepare("INSERT OR IGNORE INTO clubs (id, name, kind, style, sched, halls, other, site, token, pos, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+          .bind(s.id, s.name, s.kind, s.style, s.sched, s.halls.join(","), s.other, s.site, newToken(), i + 1, "").run();
+      }
+    }
+    clubsReady = env.DB;
+  }
+  return D;
+}
+
+function newToken() {
+  const b = new Uint8Array(24);
+  crypto.getRandomValues(b);
+  return Array.from(b, (x) => "abcdefghijklmnopqrstuvwxyz234567"[x % 32]).join("");
+}
+function rowToClub(r, withKey) {
+  const c = {
+    id: r.id, name: r.name, kind: r.kind, style: r.style, sched: r.sched,
+    halls: r.halls ? r.halls.split(",").filter(Boolean) : [],
+    other: r.other, site: r.site, phone: r.phone, email: r.email, note: r.note,
+  };
+  if (withKey) { c.token = r.token; c.updated = r.updated; }
+  return c;
+}
+async function listClubs(env, withKey) {
+  const D = await cdb(env);
+  const rows = (await D.prepare("SELECT " + CLUB_COLS + " FROM clubs ORDER BY pos ASC, name ASC").all()).results || [];
+  return rows.map((r) => rowToClub(r, withKey));
+}
+async function getClubBy(env, col, val) {
+  const D = await cdb(env);
+  const r = await D.prepare("SELECT " + CLUB_COLS + " FROM clubs WHERE " + col + " = ?").bind(String(val)).first();
+  return r ? rowToClub(r, true) : null;
+}
+
+/* ---- checking what a club typed ---- */
+function clean(s, n) { return String(s == null ? "" : s).replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, n); }
+function cleanSite(s) {
+  s = clean(s, 200);
+  if (!s) return "";
+  if (!/^https?:\/\//i.test(s)) s = "https://" + s;
+  try {
+    const u = new URL(s);
+    if (!/^https?:$/.test(u.protocol) || u.hostname.indexOf(".") < 1 || /\s/.test(s)) return null;
+    return u.href;
+  } catch (e) { return null; }
+}
+function parseClub(b, isAdmin) {
+  b = b && typeof b === "object" ? b : {};
+  const f = {};
+  f.style = clean(b.style, 60);
+  if (!f.style) return { error: "Please say what kind of dancing the club does, for example Mainstream squares." };
+  f.sched = clean(b.sched, 60);
+  const hs = Array.isArray(b.halls) ? b.halls : [];
+  f.halls = HALLS.filter((h) => hs.indexOf(h.id) > -1).map((h) => h.id);
+  f.other = clean(b.other, 80);
+  const site = cleanSite(b.site);
+  if (site === null) return { error: "That website address does not look right. Please check it, for example mydanceclub.org" };
+  f.site = site;
+  f.phone = clean(b.phone, 30);
+  if (f.phone && (!/^[0-9 ()+.\-x#]+$/i.test(f.phone) || f.phone.replace(/\D/g, "").length < 7)) return { error: "That phone number does not look right. Please use numbers like (509) 555-0123." };
+  f.email = clean(b.email, 120);
+  if (f.email && !/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(f.email)) return { error: "That email address does not look right." };
+  f.note = clean(b.note, 200);
+  if (isAdmin) {
+    f.name = clean(b.name, 60);
+    if (!f.name) return { error: "Please give the club a name." };
+    const ks = Array.isArray(b.kind) ? b.kind : String(b.kind || "").split(" ");
+    f.kind = KINDS.filter((k) => ks.indexOf(k[0]) > -1).map((k) => k[0]).join(" ");
+    if (!f.kind) return { error: "Please choose at least one kind of dancing (Square, Round, Line or Clogging)." };
+  }
+  return { f };
+}
+async function readJson(request) {
+  const text = await request.text();
+  if (text.length > 6000) return null;
+  try { return JSON.parse(text); } catch (e) { return null; }
+}
+function slugify(s) { return clean(s, 60).toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "club"; }
+
+async function clubByKey(request, env) {
+  const url = new URL(request.url);
+  const key = clean(request.headers.get("x-club-key") || url.searchParams.get("key") || "", 60);
+  const c = key.length >= 20 ? await getClubBy(env, "token", key) : null;
+  if (!c || !(await sameText(key, c.token))) {
+    await new Promise((r) => setTimeout(r, 700));
+    return null;
+  }
+  return c;
+}
+
+/* ---- drawing the Clubs page ---- */
+function hesc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+function dirUrl(q) { return "https://www.google.com/maps/dir/?api=1&amp;destination=" + encodeURIComponent(q).replace(/'/g, "%27"); }
+const NEW_TAB_DIR = '<span class="sr"> (directions, opens in a new tab)</span>';
+function dirLink(q, text, cls, title) {
+  return '<a ' + (cls ? 'class="' + cls + '" ' : "") + 'href="' + dirUrl(q) + '" target="_blank" rel="noopener"' + (title ? ' title="' + hesc(title) + '"' : "") + ">" + hesc(text) + NEW_TAB_DIR + "</a>";
+}
+function hallQuery(h) { return h.name + ", " + h.street + ", " + h.city; }
+function siteLabel(u) { return u.replace(/^https?:\/\//i, "").replace(/^www\./i, "").replace(/\/+$/, ""); }
+function telHref(p) {
+  const d = p.replace(/[^0-9+]/g, "");
+  if (d.charAt(0) === "+") return d;
+  const n = d.replace(/\D/g, "");
+  return n.length === 10 ? "+1" + n : n.length === 11 && n.charAt(0) === "1" ? "+" + n : n;
+}
+function renderClubs(clubs) {
+  const byId = {};
+  HALLS.forEach((h) => { byId[h.id] = h; });
+  let cards = "";
+  clubs.forEach((c) => {
+    const hs = c.halls.filter((id) => byId[id]);
+    let where = "";
+    hs.forEach((id) => {
+      const h = byId[id];
+      where += '<span class="hall">' + dirLink(hallQuery(h), h.name, "", "Get directions to " + h.name) +
+        '<span class="addr">' + dirLink(hallQuery(h), h.street + ", " + h.city, "addrlink") + "</span></span>";
+    });
+    if (c.other) where += '<span class="hall">' + dirLink(c.other, c.other, "", "Get directions to " + c.other) + "</span>";
+    const ci = [];
+    if (c.site) ci.push('<span class="ci"><span class="lbl">Website</span><span class="val"><a href="' + hesc(c.site) + '" target="_blank" rel="noopener">' + hesc(siteLabel(c.site)) + '<span class="sr"> (opens in a new tab)</span></a></span></span>');
+    if (c.phone) ci.push('<span class="ci"><span class="lbl">Phone</span><span class="val"><a href="tel:' + hesc(telHref(c.phone)) + '">' + hesc(c.phone) + "</a></span></span>");
+    if (c.email) ci.push('<span class="ci"><span class="lbl">Email</span><span class="val"><a href="mailto:' + hesc(c.email) + '">' + hesc(c.email) + "</a></span></span>");
+    cards += '<li class="club" id="club-' + hesc(c.id) + '" data-type="' + hesc(c.kind) + '" data-halls="' + hesc(hs.join(" ")) + '"' + (c.site ? ' data-site="' + hesc(c.site) + '"' : "") + ">\n" +
+      "<h3>" + hesc(c.name) + "</h3>\n" +
+      '<p class="what">' + hesc(c.style) + (c.sched ? ' <span class="when">&middot; ' + hesc(c.sched) + "</span>" : "") + "</p>\n" +
+      (where ? '<p class="where"><span class="lbl">Where</span><span class="val">' + where + "</span></p>\n" : "") +
+      (c.note ? '<p class="cnote">' + hesc(c.note) + "</p>\n" : "") +
+      (ci.length ? '<p class="contact">\n' + ci.join("\n") + "\n</p>\n" : "") +
+      "</li>\n";
+  });
+  let halls = "";
+  HALLS.forEach((h) => {
+    const here = clubs.filter((c) => c.halls.indexOf(h.id) > -1);
+    halls += "<li><h3>" + dirLink(hallQuery(h), h.name, "", "Get directions to " + h.name) + '</h3><p class="addr">' + dirLink(hallQuery(h), h.street + ", " + h.city, "addrlink") + "</p>" +
+      (here.length ? '<p class="hclubs"><span class="lbl">Clubs</span> ' + here.map((c) => '<a href="#club-' + hesc(c.id) + '">' + hesc(c.name) + "</a>").join(" &middot; ") + "</p>" : "") + "</li>\n";
+  });
+  return { cards: "\n" + cards, halls: "\n" + halls, count: clubs.length };
+}
+function fillClubsPage(html, clubs) {
+  const r = renderClubs(clubs);
+  return html
+    .replace(/(<!--CLUBS-START-->)[\s\S]*?(<!--CLUBS-END-->)/, (m, a, b) => a + r.cards + b)
+    .replace(/(<!--HALLS-START-->)[\s\S]*?(<!--HALLS-END-->)/, (m, a, b) => a + r.halls + b)
+    .replace(/(<p class="sublead">)\d+( clubs across)/, (m, a, b) => a + r.count + b);
+}
+async function getAsset(request, env, p) {
+  const u = new URL(request.url);
+  u.pathname = p; u.search = "";
+  let r = await env.ASSETS.fetch(new Request(u.toString(), { method: "GET" }));
+  for (let i = 0; i < 2 && r.status >= 300 && r.status < 400 && r.headers.get("location"); i++) {
+    r = await env.ASSETS.fetch(new Request(new URL(r.headers.get("location"), u).toString(), { method: "GET" }));
+  }
+  return r;
+}
+async function clubsPage(request, env) {
+  const asset = await getAsset(request, env, "/clubs");
+  if (!asset.ok) return asset;
+  let html = await asset.text();
+  try { html = fillClubsPage(html, await listClubs(env)); } catch (e) { console.error("Clubs page: showing the saved copy. " + e.message); }
+  return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache" } });
+}
+
+/* ---- the club and admin handlers ---- */
+function clubInfo(c, withKey) {
+  const o = { club: c, halls: HALLS.map((h) => ({ id: h.id, name: h.name, address: h.street + ", " + h.city })), kinds: KINDS };
+  if (!withKey) delete c.token;
+  delete c.updated;
+  return o;
+}
+async function saveClub(env, id, f, isAdmin) {
+  const D = await cdb(env);
+  const now = new Date().toISOString();
+  if (isAdmin) {
+    await D.prepare("UPDATE clubs SET name = ?, kind = ?, style = ?, sched = ?, halls = ?, other = ?, site = ?, phone = ?, email = ?, note = ?, updated = ? WHERE id = ?")
+      .bind(f.name, f.kind, f.style, f.sched, f.halls.join(","), f.other, f.site, f.phone, f.email, f.note, now, id).run();
+  } else {
+    await D.prepare("UPDATE clubs SET style = ?, sched = ?, halls = ?, other = ?, site = ?, phone = ?, email = ?, note = ?, updated = ? WHERE id = ?")
+      .bind(f.style, f.sched, f.halls.join(","), f.other, f.site, f.phone, f.email, f.note, now, id).run();
+  }
+}
+async function clubRoutes(request, env, path) {
+  const method = request.method;
+  if (path === "/api/clubs" && method === "GET") {
+    return json((await listClubs(env)).map((c) => ({ id: c.id, name: c.name, site: c.site })), 200, { "cache-control": "no-store" });
+  }
+  if (path === "/api/club/me") {
+    const c = await clubByKey(request, env);
+    if (!c) return json({ error: "This link is not right or is out of date. Please ask the Council for a new one." }, 404);
+    if (method === "GET") { c.token = ""; return json(clubInfo(c, false), 200, { "cache-control": "no-store" }); }
+    if (method === "POST") {
+      const p = parseClub(await readJson(request), false);
+      if (p.error) return json({ error: p.error }, 400);
+      await saveClub(env, c.id, p.f, false);
+      return json({ ok: true, id: c.id });
+    }
+  }
+  if (path.indexOf("/api/admin/clubs") === 0) {
+    const bad = await checkAuth(request, env); if (bad) return bad;
+    if (path === "/api/admin/clubs" && method === "GET") return json(await listClubs(env, true), 200, { "cache-control": "no-store" });
+    if (path === "/api/admin/clubs" && method === "POST") {
+      const p = parseClub(await readJson(request), true);
+      if (p.error) return json({ error: p.error }, 400);
+      const D = await cdb(env);
+      const base = slugify(p.f.name);
+      let id = base, n = 2;
+      while (await D.prepare("SELECT id FROM clubs WHERE id = ?").bind(id).first()) id = base + "-" + n++;
+      const last = await D.prepare("SELECT MAX(pos) AS m FROM clubs").first();
+      await D.prepare("INSERT INTO clubs (id, name, kind, style, sched, halls, other, site, phone, email, note, token, pos, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+        .bind(id, p.f.name, p.f.kind, p.f.style, p.f.sched, p.f.halls.join(","), p.f.other, p.f.site, p.f.phone, p.f.email, p.f.note, newToken(), ((last && last.m) || 0) + 1, new Date().toISOString()).run();
+      return json({ ok: true, id });
+    }
+    const m = path.match(/^\/api\/admin\/clubs\/([a-z0-9-]+)(\/newkey)?$/);
+    if (m) {
+      const c = await getClubBy(env, "id", m[1]);
+      if (!c) return json({ error: "That club was not found." }, 404);
+      if (m[2] && method === "POST") {
+        const t = newToken();
+        const D = await cdb(env);
+        await D.prepare("UPDATE clubs SET token = ? WHERE id = ?").bind(t, c.id).run();
+        return json({ ok: true, token: t });
+      }
+      if (!m[2] && method === "GET") return json(clubInfo(c, true), 200, { "cache-control": "no-store" });
+      if (!m[2] && method === "PUT") {
+        const p = parseClub(await readJson(request), true);
+        if (p.error) return json({ error: p.error }, 400);
+        await saveClub(env, c.id, p.f, true);
+        return json({ ok: true, id: c.id });
+      }
+      if (!m[2] && method === "DELETE") {
+        const D = await cdb(env);
+        await D.prepare("DELETE FROM clubs WHERE id = ?").bind(c.id).run();
+        return json({ ok: true });
+      }
+    }
+  }
+  return null;
+}
+
+const CLUB_HTML = `<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Edit club information | Spokane Area Council</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f3eaff;color:#1a1325;line-height:1.5;font-size:18px}
+header{background:#3b1a6e;color:#fff;padding:22px 20px}
+header h1{margin:0;font-size:1.6rem}
+header p{margin:4px 0 0;color:#e6d8ff;font-size:1rem}
+main{max-width:680px;margin:0 auto;padding:22px 18px 60px}
+.card{background:#fff;border:2px solid #e3d3fb;border-radius:14px;padding:22px;margin-bottom:22px}
+h2{font-size:1.3rem;margin:0 0 12px}
+label,.lab{display:block;font-weight:800;margin:16px 0 4px}
+small{font-weight:600;color:#3a2e52}
+input[type=text],input[type=email],input[type=tel],input[type=url],textarea{width:100%;font:inherit;padding:12px 14px;border:2px solid #cdb8f3;border-radius:10px;background:#fff;color:#1a1325}
+input:focus,textarea:focus{outline:3px solid #b99bf5;border-color:#7a2fe0}
+.chk{display:flex;gap:12px;align-items:flex-start;font-weight:600;margin:8px 0;padding:10px 12px;border:2px solid #e3d3fb;border-radius:10px;cursor:pointer}
+.chk input{width:22px;height:22px;margin:3px 0 0;flex:none}
+.chk span small{display:block;font-weight:500}
+button,a.btn{font:inherit;font-weight:800;cursor:pointer;border:0;border-radius:10px;padding:14px 26px;background:#7a2fe0;color:#fff;font-size:1.05rem;text-decoration:none;display:inline-block}
+button:disabled{opacity:.55;cursor:wait}
+button.light,a.btn.light{background:#e8dcff;color:#3a1a8a}
+button.del{background:#fff;color:#b00020;border:2px solid #f0b5bf}
+.msg{margin-top:14px;padding:12px 14px;border-radius:10px;font-weight:700}
+.msg.ok{background:#e3f7ea;color:#0d5a2a}.msg.err{background:#fde8ec;color:#8a1030}
+.hint{color:#3a2e52;font-size:.97rem;margin:8px 0 0}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.linkbox{display:flex;gap:10px}.linkbox input{flex:1;min-width:0}
+[hidden]{display:none!important}
+</style></head><body>
+<header><h1 id="h1">Club information</h1><p>Spokane Area Square &amp; Folk Dance Association. Changes show on the website right away.</p></header>
+<main>
+<div class="msg err" id="fatal" hidden></div>
+<form class="card" id="f" hidden>
+<h2 id="h2">Your club</h2>
+<div id="adminOnly" hidden>
+<label for="name">Club name</label><input type="text" id="name" maxlength="60">
+<span class="lab">Kinds of dancing <small>(used by the filter buttons)</small></span><div id="kinds"></div>
+</div>
+<label for="style">What kind of dancing? <small>(for example, Mainstream squares)</small></label>
+<input type="text" id="style" maxlength="60" required>
+<label for="sched">When? <small>(for example, 2nd Saturday, or Tuesdays)</small></label>
+<input type="text" id="sched" maxlength="60">
+<span class="lab">Where does your club dance?</span>
+<div id="halls"></div>
+<label for="other">Somewhere else? <small>(optional: type the place and address)</small></label>
+<input type="text" id="other" maxlength="80">
+<label for="site">Website <small>(optional)</small></label>
+<input type="text" id="site" maxlength="200" inputmode="url" autocapitalize="off" placeholder="myclub.org">
+<label for="phone">Phone <small>(optional)</small></label>
+<input type="tel" id="phone" maxlength="30" placeholder="(509) 555-0123">
+<label for="email">Email <small>(optional)</small></label>
+<input type="email" id="email" maxlength="120" autocapitalize="off">
+<label for="note">A short note <small>(optional, up to 200 letters, for example: New dancers welcome, first night free)</small></label>
+<textarea id="note" maxlength="200" rows="2"></textarea>
+<p class="hint"><b>Everything you type here is shown to the public</b> on the Clubs page. Leave a box empty to hide it.</p>
+<p style="margin:18px 0 0"><button type="submit" id="save">Save changes</button></p>
+<div class="msg" id="msg" hidden></div>
+<p class="hint" id="seeIt" hidden><a href="/clubs" id="seeLink">See it on the Clubs page</a></p>
+</form>
+<section class="card" id="adminBox" hidden>
+<h2>Admin tools</h2>
+<span class="lab" style="margin-top:0">This club's private edit link <small>(send it to the club)</small></span>
+<div class="linkbox"><input type="text" id="elink" readonly><button type="button" class="light" id="copy">Copy</button></div>
+<div class="row"><button type="button" class="light" id="newkey">Make a new link</button><button type="button" class="del" id="del">Delete this club</button><a class="btn light" href="/admin">Back to admin</a></div>
+<p class="hint">A new link stops the old one from working. Use it if a link was sent to the wrong person.</p>
+</section>
+</main>
+<script>
+(function(){
+var $=function(i){return document.getElementById(i);};
+var q=new URLSearchParams(location.search),key=q.get("key")||"",cid=q.get("id")||"",isNew=q.get("new")==="1";
+var pw=sessionStorage.getItem("fpw")||"";
+var admin=!key&&(!!cid||isNew);
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
+function api(path,method,body){
+var h={"content-type":"application/json"};if(admin)h["x-admin-password"]=pw;else h["x-club-key"]=key;
+return fetch(path,{method:method||"GET",headers:h,body:body?JSON.stringify(body):undefined}).then(function(r){return r.json().catch(function(){return {};}).then(function(d){if(!r.ok)throw new Error(d.error||"Something went wrong. Please try again.");return d;});});
+}
+function fatal(t){$("fatal").hidden=false;$("fatal").textContent=t;$("f").hidden=true;}
+var club=null;
+function fill(d){
+club=d.club;
+$("h1").textContent=club.name||"New club";
+$("h2").textContent=admin?(isNew?"Add a club":"Edit this club"):"Your club";
+$("name").value=club.name||"";$("style").value=club.style||"";$("sched").value=club.sched||"";$("other").value=club.other||"";
+$("site").value=club.site||"";$("phone").value=club.phone||"";$("email").value=club.email||"";$("note").value=club.note||"";
+$("halls").innerHTML=d.halls.map(function(h){return '<label class="chk"><input type="checkbox" name="hall" value="'+esc(h.id)+'"'+(club.halls.indexOf(h.id)>-1?' checked':'')+'><span>'+esc(h.name)+'<small>'+esc(h.address)+'</small></span></label>';}).join("");
+if(admin){
+$("adminOnly").hidden=false;$("name").required=true;
+var ks=(club.kind||"").split(" ");
+$("kinds").innerHTML=d.kinds.map(function(k){return '<label class="chk"><input type="checkbox" name="kind" value="'+k[0]+'"'+(ks.indexOf(k[0])>-1?' checked':'')+'><span>'+esc(k[1])+'</span></label>';}).join("");
+if(!isNew){$("adminBox").hidden=false;$("elink").value=location.origin+"/club-edit?key="+club.token;}
+}
+$("f").hidden=false;
+}
+function checked(n){return Array.prototype.map.call(document.querySelectorAll('input[name="'+n+'"]:checked'),function(x){return x.value;});}
+$("f").addEventListener("submit",function(e){
+e.preventDefault();
+var b=$("save");b.disabled=true;$("msg").hidden=true;
+var body={style:$("style").value,sched:$("sched").value,halls:checked("hall"),other:$("other").value,site:$("site").value,phone:$("phone").value,email:$("email").value,note:$("note").value};
+if(admin){body.name=$("name").value;body.kind=checked("kind");}
+var p=admin?(isNew?api("/api/admin/clubs","POST",body):api("/api/admin/clubs/"+encodeURIComponent(cid),"PUT",body)):api("/api/club/me","POST",body);
+p.then(function(d){
+if(admin&&isNew){location.href="/club-edit?id="+encodeURIComponent(d.id);return;}
+$("msg").className="msg ok";$("msg").hidden=false;$("msg").textContent="Saved. The change is on the website now.";
+$("seeIt").hidden=false;$("seeLink").href="/clubs#club-"+encodeURIComponent(d.id);
+if(admin)$("h1").textContent=$("name").value;
+}).catch(function(er){$("msg").className="msg err";$("msg").hidden=false;$("msg").textContent=er.message;}).then(function(){b.disabled=false;});
+});
+if(admin){
+$("copy").addEventListener("click",function(){var i=$("elink");i.select();var done=function(){$("copy").textContent="Copied!";setTimeout(function(){$("copy").textContent="Copy";},1800);};
+if(navigator.clipboard)navigator.clipboard.writeText(i.value).then(done,function(){document.execCommand("copy");done();});else{document.execCommand("copy");done();}});
+$("newkey").addEventListener("click",function(){
+if(!confirm("Make a new link? The old link will stop working."))return;
+api("/api/admin/clubs/"+encodeURIComponent(cid)+"/newkey","POST").then(function(d){$("elink").value=location.origin+"/club-edit?key="+d.token;}).catch(function(er){alert(er.message);});
+});
+$("del").addEventListener("click",function(){
+if(!confirm("Delete \\""+(club&&club.name)+"\\" from the website? This cannot be undone."))return;
+api("/api/admin/clubs/"+encodeURIComponent(cid),"DELETE").then(function(){location.href="/admin";}).catch(function(er){alert(er.message);});
+});
+}
+if(admin){
+if(!pw){fatal("Please open this page from the admin page, so it knows the Council password.");var a=document.createElement("p");a.innerHTML='<a href="/admin">Go to the admin page</a>';$("fatal").appendChild(a);}
+else if(isNew){fill({club:{name:"",kind:"square",style:"",sched:"",halls:[],other:"",site:"",phone:"",email:"",note:"",token:""},halls:HALLS_LIST,kinds:KINDS_LIST});}
+else api("/api/admin/clubs/"+encodeURIComponent(cid)).then(fill).catch(function(er){fatal(er.message);});
+}else if(key){api("/api/club/me").then(fill).catch(function(er){fatal(er.message);});}
+else fatal("This page needs the private link the Council sent to your club.");
+})();
+</script>
+</body></html>`;
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -231,6 +630,12 @@ export default {
         headers: { "content-type": "text/html; charset=utf-8", "x-robots-tag": "noindex, nofollow", "cache-control": "no-store" },
       });
     }
+
+    if (path === "/club-edit") {
+      const page = CLUB_HTML.replace("HALLS_LIST", () => JSON.stringify(HALLS.map((h) => ({ id: h.id, name: h.name, address: h.street + ", " + h.city })))).replace("KINDS_LIST", () => JSON.stringify(KINDS));
+      return new Response(page, { headers: { "content-type": "text/html; charset=utf-8", "x-robots-tag": "noindex, nofollow", "cache-control": "no-store", "referrer-policy": "no-referrer" } });
+    }
+    if ((path === "/clubs" || path === "/clubs.html") && (request.method === "GET" || request.method === "HEAD")) return clubsPage(request, env);
 
     if (path === "/api/flyers" && request.method === "GET") {
       return json(await listFlyers(env), 200, { "cache-control": "no-store" });
@@ -277,6 +682,10 @@ export default {
       await env.FLYERS.delete("v:" + m[1]);
       return json({ ok: true });
     }
+    if (path === "/api/clubs" || path.indexOf("/api/club/") === 0 || path.indexOf("/api/admin/clubs") === 0) {
+      const res = await clubRoutes(request, env, path);
+      if (res) return res;
+    }
     if (path.indexOf("/api/") === 0) return json({ error: "Not found" }, 404);
 
     return env.ASSETS.fetch(request);
@@ -291,7 +700,7 @@ const ADMIN_HTML = `<!DOCTYPE html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Flyers | Spokane Area Council</title>
+<title>Admin | Spokane Area Council</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap">
 <style>
 *{box-sizing:border-box}
@@ -329,9 +738,11 @@ button.small{padding:7px 14px;font-size:.9rem;margin-top:6px}
 .pitem .note{background:#f3eaff;border-radius:10px;padding:8px 12px;margin-top:6px;font-size:.95rem;overflow-wrap:anywhere}
 @media(max-width:560px){.pitem .acts{flex-direction:row;width:100%}.pitem .acts button{flex:1}}
 .badge{display:inline-block;background:#d93b00;color:#fff;border-radius:999px;padding:2px 12px;font-size:1rem;vertical-align:middle;margin-left:6px}
+a.clubbtn{display:inline-block;font-weight:800;border-radius:999px;padding:14px 26px;background:#7a2fe0;color:#fff;font-size:1.05rem;text-decoration:none}
+a.small,a.clubedit{display:inline-block;font-weight:800;border-radius:999px;padding:7px 16px;background:#e8dcff;color:#3a1a8a;font-size:.9rem;text-decoration:none}
 [hidden]{display:none!important}
 </style></head><body>
-<header><h1>Flyers</h1><p>Spokane Area Council. Private page for posting and approving flyers.</p></header>
+<header><h1>Council admin</h1><p>Spokane Area Council. Private page for flyers and club information.</p></header>
 <main>
 <section class="card" id="login">
 <h2>Enter the Council password</h2>
@@ -377,6 +788,13 @@ button.small{padding:7px 14px;font-size:.9rem;margin-top:6px}
 <p class="hint">Tap Delete to take a flyer down early.</p>
 </section>
 <section class="card">
+<h2>Clubs</h2>
+<div id="clubsList"><p class="hint">Loading...</p></div>
+<p style="margin:16px 0 0"><a class="clubbtn" href="/club-edit?new=1">Add a club</a> <button class="light" id="allLinks" type="button">Show all edit links</button></p>
+<textarea id="linksBox" rows="8" readonly hidden style="width:100%;margin-top:12px;font:inherit;font-size:.95rem;padding:10px;border:2px solid #cdb8f3;border-radius:12px"></textarea>
+<p class="hint">Each club has its own private link for editing its own information. Their changes show on the website right away. <b>Edit</b> lets you change anything for any club.</p>
+</section>
+<section class="card">
 <h2>Daily email</h2>
 <p class="hint" style="margin-top:0">At 8 pm every day, an email is sent only if flyers are waiting for approval.</p>
 <p style="margin:14px 0 0"><button class="light" id="testmail" type="button">Send me a test email</button></p>
@@ -413,9 +831,27 @@ setPend();
 Array.prototype.forEach.call($("pend").querySelectorAll("img[data-src]"),function(im){blobUrl(im.getAttribute("data-src")).then(function(u){im.src=u;}).catch(function(){});});
 });
 }
+function loadClubs(){
+return api("/api/admin/clubs").then(function(list){
+window.__clubs=list;
+$("clubsList").innerHTML=list.length?list.map(function(c){
+return '<div class="item"><div class="t"><b>'+esc(c.name)+'</b><span>'+esc(c.style)+(c.sched?' &middot; '+esc(c.sched):'')+(c.updated?' &middot; changed '+nice(c.updated.slice(0,10)):'')+'</span></div><a class="clubedit" href="/club-edit?id='+encodeURIComponent(c.id)+'">Edit</a><button class="light small" type="button" data-copy="'+esc(c.token)+'">Copy link</button></div>';
+}).join(""):'<p class="hint">No clubs yet.</p>';
+});
+}
+$("clubsList").addEventListener("click",function(e){
+var b=e.target.closest("button[data-copy]");if(!b)return;
+var url=location.origin+"/club-edit?key="+b.getAttribute("data-copy");
+var done=function(){b.textContent="Copied!";setTimeout(function(){b.textContent="Copy link";},1800);};
+if(navigator.clipboard)navigator.clipboard.writeText(url).then(done,function(){prompt("Copy this link:",url);});else prompt("Copy this link:",url);
+});
+$("allLinks").addEventListener("click",function(){
+var box=$("linksBox");box.hidden=!box.hidden;
+if(!box.hidden){box.value=(window.__clubs||[]).map(function(c){return c.name+"\\n"+location.origin+"/club-edit?key="+c.token;}).join("\\n\\n");box.select();}
+});
 function unlock(){
 $("loginMsg").hidden=true;
-load().catch(function(e){sessionStorage.removeItem("fpw");$("login").hidden=false;$("app").hidden=true;show($("loginMsg"),e.message,"err");});
+load().then(loadClubs).catch(function(e){sessionStorage.removeItem("fpw");$("login").hidden=false;$("app").hidden=true;show($("loginMsg"),e.message,"err");});
 }
 $("go").addEventListener("click",function(){pw=$("pw").value;sessionStorage.setItem("fpw",pw);unlock();});
 $("showpw").addEventListener("click",function(){var h=$("pw").type==="password";$("pw").type=h?"text":"password";this.textContent=h?"Hide":"Show";this.setAttribute("aria-pressed",h?"true":"false");});
