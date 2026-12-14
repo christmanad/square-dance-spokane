@@ -166,6 +166,7 @@ footer.foot{padding:44px 0 30px}
 .fbody .ftype{display:inline-block;font-size:.72rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--aqua-ink);margin-bottom:4px}
 .fbody p{margin:.2em 0;color:var(--muted);font-size:.97rem}
 .fbody .fwhen{font-weight:800;color:var(--red)}
+.fbody .fby{font-style:italic;color:var(--muted)}
 .fempty{text-align:center;max-width:34em;margin:34px auto 8px;padding:34px 24px;background:var(--surface);border:2px dashed var(--line);border-radius:20px;color:var(--red)}
 .fempty h2{color:var(--ink);font-size:1.6rem;margin:.4em 0 .3em}
 .fempty p{color:var(--muted);margin:0}
@@ -304,7 +305,7 @@ var dl=f.download||f.file;
 var thumb=src
 ?'<button type="button" class="fthumb" data-file="'+esc(src)+'" data-open="'+esc(f.file)+'" data-dl="'+esc(dl)+'" data-pdf="'+(f.pdf?"1":"")+'" data-title="'+esc(f.title)+'" aria-label="View flyer: '+esc(f.title)+'"><img src="'+esc(src)+'" alt="Flyer for '+esc(f.title)+'" loading="lazy"></button>'
 :'<a class="fthumb pdf" href="'+esc(f.file)+'" target="_blank" rel="noopener"><span>'+esc(f.title)+'</span><small>Open PDF</small></a>';
-el.innerHTML=thumb+'<div class="fbody">'+(f.type?'<span class="ftype">'+esc(f.type)+'</span>':'')+'<h3>'+esc(f.title)+'</h3>'+(f.when?'<p class="fwhen">'+esc(f.when)+'</p>':'')+(f.where?'<p>'+esc(f.where)+'</p>':'')+'<p class="fdl"><a href="'+esc(dl)+'" download>Download flyer</a></p></div>';
+el.innerHTML=thumb+'<div class="fbody">'+(f.type?'<span class="ftype">'+esc(f.type)+'</span>':'')+'<h3>'+esc(f.title)+'</h3>'+(f.when?'<p class="fwhen">'+esc(f.when)+'</p>':'')+(f.where?'<p>'+esc(f.where)+'</p>':'')+(f.club?'<p class="fby">Hosted by '+esc(f.club)+'</p>':'')+'<p class="fdl"><a href="'+esc(dl)+'" download>Download flyer</a></p></div>';
 return el;}
 function show(type){
 grid.innerHTML="";
