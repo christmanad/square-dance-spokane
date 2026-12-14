@@ -541,39 +541,74 @@ async function clubRoutes(request, env, path) {
   return null;
 }
 
+/* The look of the private pages (admin and club edit): same colors, letters and square inked buttons as the public site. */
+const FONTS_LINK = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700;800&family=Alegreya+SC:wght@500;700&family=Alegreya+Sans:wght@400;500;700;800&display=swap">';
+const PRIVATE_CSS = `
+:root{--bg:#faf6ef;--surface:#fffdf8;--wash:#eee4f9;--ink:#26112f;--muted:#4b3a58;--violet:#66289f;--rule:#3b1a4a;--line:#cdbbe0;--shade:#cdb6ea;--deep:#2a1233;--lilac:#d9c4f0;--ok-bg:#e6f4e9;--ok:#14502a;--err-bg:#fbe9ee;--err:#8a1030;--bad:#9b1030;
+--serif:Alegreya,"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;--caps:"Alegreya SC",Alegreya,Georgia,serif;--sans:"Alegreya Sans","Gill Sans","Trebuchet MS",system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#150d1b;--surface:#20142a;--wash:#2a1a38;--ink:#f6eefb;--muted:#d1c2df;--violet:#cfaef5;--rule:#cfaef5;--line:#4a345e;--shade:#3b2652;--deep:#0e0813;--lilac:#cfaef5;--ok-bg:#16301f;--ok:#b9ecc9;--err-bg:#3a1520;--err:#ffc2d0;--bad:#ff9db4;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;font:500 20px/1.55 var(--sans);background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+header{background:var(--bg);border-bottom:6px double var(--rule);padding:14px 20px 12px}
+.hd{max-width:760px;margin:0 auto;display:flex;align-items:center;gap:16px}
+.hd img{height:56px;width:auto;flex:none;mix-blend-mode:multiply}
+@media (prefers-color-scheme:dark){.hd img{mix-blend-mode:normal;background:#fffdf8;padding:2px;border-radius:3px}}
+header h1{margin:0;font:800 1.75rem/1.1 var(--serif);color:var(--ink)}
+header p{margin:3px 0 0;color:var(--muted);font-size:1rem;line-height:1.35}
+.pill{display:inline-block;font:700 .8rem var(--caps);letter-spacing:.08em;color:var(--violet);border:1.5px solid var(--violet);padding:0 8px;margin-left:8px;vertical-align:middle;border-radius:2px}
+main{max-width:760px;margin:0 auto;padding:26px 18px 64px}
+.card{background:var(--surface);border:2px solid var(--rule);border-radius:0;padding:24px;margin-bottom:26px;box-shadow:inset 0 0 0 5px var(--surface),inset 0 0 0 6.5px var(--line),6px 6px 0 var(--shade)}
+h2{font:800 1.5rem/1.15 var(--serif);margin:0 0 12px;color:var(--ink)}
+label,.lab{display:block;font:700 1.02rem var(--caps);letter-spacing:.04em;margin:16px 0 4px;color:var(--ink)}
+label small,.lab small,small{font:500 .95rem var(--sans);letter-spacing:0;color:var(--muted)}
+input,select,textarea{width:100%;font:inherit;padding:11px 13px;border:2px solid var(--rule);border-radius:2px;background:var(--bg);color:var(--ink)}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--violet)}
+input:focus,select:focus,textarea:focus,button:focus-visible,a:focus-visible{outline:3px solid var(--violet);outline-offset:2px}
+button,a.btn,a.clubbtn{font:700 1.08rem var(--caps);letter-spacing:.05em;cursor:pointer;display:inline-block;border:2px solid var(--rule);border-radius:2px;padding:11px 24px 10px;background:var(--violet);color:#fffdf8;text-decoration:none;box-shadow:4px 4px 0 var(--rule);transition:transform .08s,box-shadow .08s}
+@media (prefers-color-scheme:dark){button,a.btn,a.clubbtn{color:#1c0f25}}
+button:hover,a.btn:hover,a.clubbtn:hover{transform:translate(2px,2px);box-shadow:2px 2px 0 var(--rule)}
+button:active{transform:translate(4px,4px);box-shadow:none}
+button:disabled{opacity:.55;cursor:wait;transform:none}
+button.light,a.btn.light{background:var(--surface);color:var(--ink)}
+button.ok{background:#1f6b3a;color:#fff}
+button.del{background:var(--surface);color:var(--bad);border-color:var(--bad);box-shadow:4px 4px 0 var(--bad)}
+button.small,a.small,a.clubedit{font-size:.95rem;padding:6px 14px 5px;box-shadow:3px 3px 0 var(--rule);margin-top:0}
+a.clubedit{display:inline-block;border:2px solid var(--rule);border-radius:2px;background:var(--surface);color:var(--ink);text-decoration:none;font-weight:700;font-family:var(--caps);letter-spacing:.05em}
+.pwrow{display:flex;gap:10px;align-items:stretch}.pwrow input{flex:1;min-width:0}.pwrow button{flex:none;padding:0 20px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:560px){.row{grid-template-columns:1fr}}
+.msg{margin-top:14px;padding:11px 14px;border:2px solid;border-radius:2px;font-weight:700}
+.msg.ok{background:var(--ok-bg);color:var(--ok);border-color:var(--ok)}.msg.err{background:var(--err-bg);color:var(--err);border-color:var(--err)}
+.item{display:flex;gap:14px;align-items:center;padding:12px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.item:first-child{border-top:0}
+.item img,.item .pdfbox{width:58px;height:76px;object-fit:cover;border:2px solid var(--rule);flex:none;background:var(--wash)}
+.pdfbox{display:flex;align-items:center;justify-content:center;font:700 .85rem var(--caps);color:var(--violet)}
+.item .t{flex:1;min-width:0}.item b{display:block;font:700 1.15rem var(--serif);overflow-wrap:anywhere}.item span{color:var(--muted);font-size:1rem}
+.hint{color:var(--muted);font-size:1rem;margin:8px 0 0}
+.pitem{align-items:flex-start}
+.pitem .t span{display:block}
+.pitem .acts{display:flex;flex-direction:column;gap:10px;flex:none}
+.pitem .note{background:var(--wash);border-left:4px solid var(--violet);padding:8px 12px;margin-top:6px;font-size:1rem;overflow-wrap:anywhere}
+@media(max-width:560px){.pitem .acts{flex-direction:row;width:100%}.pitem .acts button{flex:1}}
+.badge{display:inline-block;background:var(--violet);color:#fffdf8;border-radius:2px;padding:0 10px;font:700 1rem var(--caps);vertical-align:middle;margin-left:6px}
+@media (prefers-color-scheme:dark){.badge{color:#1c0f25}}
+.chk{display:flex;gap:12px;align-items:flex-start;font:500 1.05rem var(--sans);letter-spacing:0;margin:8px 0;padding:10px 12px;border:2px solid var(--line);border-radius:2px;cursor:pointer;background:var(--bg)}
+.chk input{margin:3px 0 0;flex:none}
+.chk span small{display:block}
+.linkbox{display:flex;gap:10px}.linkbox input{flex:1;min-width:0}
+code{font-size:.95em;background:var(--wash);padding:1px 6px;border-radius:2px}
+textarea.box{margin-top:12px;font-size:.95rem}
+[hidden]{display:none!important}
+`;
+
 const CLUB_HTML = `<!DOCTYPE html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Edit club information | Spokane Area Council</title>
-<style>
-*{box-sizing:border-box}
-body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f3eaff;color:#1a1325;line-height:1.5;font-size:18px}
-header{background:#3b1a6e;color:#fff;padding:22px 20px}
-header h1{margin:0;font-size:1.6rem}
-header p{margin:4px 0 0;color:#e6d8ff;font-size:1rem}
-main{max-width:680px;margin:0 auto;padding:22px 18px 60px}
-.card{background:#fff;border:2px solid #e3d3fb;border-radius:14px;padding:22px;margin-bottom:22px}
-h2{font-size:1.3rem;margin:0 0 12px}
-label,.lab{display:block;font-weight:800;margin:16px 0 4px}
-small{font-weight:600;color:#3a2e52}
-input[type=text],input[type=email],input[type=tel],input[type=url],textarea{width:100%;font:inherit;padding:12px 14px;border:2px solid #cdb8f3;border-radius:10px;background:#fff;color:#1a1325}
-input:focus,textarea:focus{outline:3px solid #b99bf5;border-color:#7a2fe0}
-.chk{display:flex;gap:12px;align-items:flex-start;font-weight:600;margin:8px 0;padding:10px 12px;border:2px solid #e3d3fb;border-radius:10px;cursor:pointer}
-.chk input{width:22px;height:22px;margin:3px 0 0;flex:none}
-.chk span small{display:block;font-weight:500}
-button,a.btn{font:inherit;font-weight:800;cursor:pointer;border:0;border-radius:10px;padding:14px 26px;background:#7a2fe0;color:#fff;font-size:1.05rem;text-decoration:none;display:inline-block}
-button:disabled{opacity:.55;cursor:wait}
-button.light,a.btn.light{background:#e8dcff;color:#3a1a8a}
-button.del{background:#fff;color:#b00020;border:2px solid #f0b5bf}
-.msg{margin-top:14px;padding:12px 14px;border-radius:10px;font-weight:700}
-.msg.ok{background:#e3f7ea;color:#0d5a2a}.msg.err{background:#fde8ec;color:#8a1030}
-.hint{color:#3a2e52;font-size:.97rem;margin:8px 0 0}
-.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
-.linkbox{display:flex;gap:10px}.linkbox input{flex:1;min-width:0}
-[hidden]{display:none!important}
-</style></head><body>
-<header><h1 id="h1">Club information</h1><p>Spokane Area Square &amp; Folk Dance Association. Changes show on the website right away.</p></header>
+${FONTS_LINK}
+<style>${PRIVATE_CSS}</style></head><body>
+<header><div class="hd"><img src="/logo-header.webp" alt=""><div><h1 id="h1">Club information</h1><p>Spokane Area Square &amp; Folk Dance Association. Changes show on the website right away.</p></div></div></header>
 <main>
 <div class="msg err" id="fatal" hidden></div>
 <form class="card" id="f" hidden>
@@ -783,48 +818,9 @@ const ADMIN_HTML = `<!DOCTYPE html>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Admin | Spokane Area Council</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap">
-<style>
-*{box-sizing:border-box}
-body{margin:0;font-family:Nunito,system-ui,sans-serif;background:#f3eaff;color:#1a1325;line-height:1.5;font-size:18px}
-header{background:linear-gradient(135deg,#8a3ffc,#4a1fb0);color:#fff;padding:22px 20px}
-header h1{margin:0;font-family:Fredoka,Nunito,sans-serif;font-weight:600;font-size:1.7rem}
-header p{margin:4px 0 0;color:#e6d8ff;font-size:1rem}
-main{max-width:720px;margin:0 auto;padding:22px 18px 60px}
-.card{background:#fff;border:2px solid #e3d3fb;border-radius:18px;padding:22px;margin-bottom:22px;box-shadow:0 10px 26px -14px rgba(74,31,176,.4)}
-h2{font-family:Fredoka,Nunito,sans-serif;font-weight:600;font-size:1.35rem;margin:0 0 12px}
-label{display:block;font-weight:800;margin:14px 0 4px}
-label small{font-weight:600;color:#3a2e52}
-input,select{width:100%;font:inherit;padding:12px 14px;border:2px solid #cdb8f3;border-radius:12px;background:#fff;color:#1a1325}
-input:focus,select:focus{outline:3px solid #b99bf5;border-color:#7a2fe0}
-button{font:inherit;font-weight:800;cursor:pointer;border:0;border-radius:999px;padding:14px 26px;background:#7a2fe0;color:#fff;font-size:1.05rem}
-button:disabled{opacity:.55;cursor:wait}
-button.light{background:#e8dcff;color:#3a1a8a}
-.pwrow{display:flex;gap:10px;align-items:stretch}.pwrow input{flex:1;min-width:0}.pwrow button{padding:0 20px;flex:none}
-button.del{background:#fff;color:#b00020;border:2px solid #f0b5bf;padding:8px 16px;font-size:.95rem}
-.row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-@media(max-width:560px){.row{grid-template-columns:1fr}}
-.msg{margin-top:14px;padding:12px 14px;border-radius:12px;font-weight:700}
-.msg.ok{background:#e3f7ea;color:#0d5a2a}.msg.err{background:#fde8ec;color:#8a1030}
-.item{display:flex;gap:14px;align-items:center;padding:12px 0;border-top:1px solid #e3d3fb}
-.item:first-child{border-top:0}
-.item img,.item .pdfbox{width:58px;height:76px;object-fit:cover;border-radius:8px;border:1px solid #e3d3fb;flex:none;background:#f3eaff}
-.pdfbox{display:flex;align-items:center;justify-content:center;font-weight:800;color:#4a1fb0;font-size:.8rem}
-.item .t{flex:1;min-width:0}.item b{display:block;overflow-wrap:anywhere}.item span{color:#3a2e52;font-size:.95rem}
-.hint{color:#3a2e52;font-size:.97rem;margin:8px 0 0}
-button.ok{background:#0d7a3a;padding:8px 18px;font-size:.95rem}
-button.small{padding:7px 14px;font-size:.9rem;margin-top:6px}
-.pitem{flex-wrap:wrap;align-items:flex-start}
-.pitem .t span{display:block}
-.pitem .acts{display:flex;flex-direction:column;gap:8px;flex:none}
-.pitem .note{background:#f3eaff;border-radius:10px;padding:8px 12px;margin-top:6px;font-size:.95rem;overflow-wrap:anywhere}
-@media(max-width:560px){.pitem .acts{flex-direction:row;width:100%}.pitem .acts button{flex:1}}
-.badge{display:inline-block;background:#d93b00;color:#fff;border-radius:999px;padding:2px 12px;font-size:1rem;vertical-align:middle;margin-left:6px}
-a.clubbtn{display:inline-block;font-weight:800;border-radius:999px;padding:14px 26px;background:#7a2fe0;color:#fff;font-size:1.05rem;text-decoration:none}
-a.small,a.clubedit{display:inline-block;font-weight:800;border-radius:999px;padding:7px 16px;background:#e8dcff;color:#3a1a8a;font-size:.9rem;text-decoration:none}
-[hidden]{display:none!important}
-</style></head><body>
-<header><h1>Council admin</h1><p>Spokane Area Council. Private page for flyers and club information.</p><p id="who" hidden></p></header>
+${FONTS_LINK}
+<style>${PRIVATE_CSS}</style></head><body>
+<header><div class="hd"><img src="/logo-header.webp" alt=""><div><h1>Council admin <span class="pill">Private</span></h1><p>Spokane Area Council. Flyers and club information.</p><p id="who" hidden></p></div></div></header>
 <main>
 <section class="card" id="login">
 <h2>Enter the Council password</h2>
@@ -873,7 +869,7 @@ a.small,a.clubedit{display:inline-block;font-weight:800;border-radius:999px;padd
 <h2>Clubs</h2>
 <div id="clubsList"><p class="hint">Loading...</p></div>
 <p style="margin:16px 0 0"><a class="clubbtn" href="/club-edit?new=1">Add a club</a> <button class="light" id="allLinks" type="button">Show all edit links</button></p>
-<textarea id="linksBox" rows="8" readonly hidden style="width:100%;margin-top:12px;font:inherit;font-size:.95rem;padding:10px;border:2px solid #cdb8f3;border-radius:12px"></textarea>
+<textarea id="linksBox" class="box" rows="8" readonly hidden></textarea>
 <p class="hint">Each club has its own private link for editing its own information. Their changes show on the website right away. <b>Edit</b> lets you change anything for any club.</p>
 </section>
 <section class="card">
