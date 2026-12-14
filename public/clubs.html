@@ -193,7 +193,8 @@ footer.foot{padding:44px 0 30px}
 .club .hall{display:block;margin-bottom:.35em}
 .club .where{color:var(--muted)}
 .club .hall a{font-weight:800}
-.addrlink{color:inherit}
+.addrlink,.club .addr a,.halllist .addr a{color:inherit;font-weight:400}
+.club .cnote{margin:.5em 0 0;font-size:1.05rem;color:var(--muted);font-style:italic}
 .club .addr{display:block;color:var(--muted);font-size:1.05rem}
 .club .contact{margin-top:.8em;padding-top:.7em;border-top:1px solid var(--line)}
 .club .contact:not(:has(.ci)){display:none}
@@ -249,12 +250,14 @@ footer.foot{padding:44px 0 30px}
 <div class="colhead"><h2>Where we dance</h2>
 <p class="sublead">Our dance halls, with addresses. Tap a hall name for directions.</p></div>
 <ul class="halllist" id="hallList" aria-label="Dance halls">
+<!--HALLS-START-->
 <li><h3><a href="https://www.google.com/maps/dir/?api=1&amp;destination=Western%20Dance%20Center%2C%201901%20N%20Sullivan%20Rd%2C%20Spokane%20Valley%2C%20WA%2099216" target="_blank" rel="noopener" title="Get directions to Western Dance Center">Western Dance Center<span class="sr"> (directions, opens in a new tab)</span></a></h3><p class="addr"><a class="addrlink" href="https://www.google.com/maps/dir/?api=1&amp;destination=Western%20Dance%20Center%2C%201901%20N%20Sullivan%20Rd%2C%20Spokane%20Valley%2C%20WA%2099216" target="_blank" rel="noopener">1901 N Sullivan Rd, Spokane Valley, WA 99216<span class="sr"> (directions, opens in a new tab)</span></a></p><p class="hclubs"><span class="lbl">Clubs</span> <a href="#club-diamond-squares">Diamond Squares</a> &middot; <a href="#club-star-shooters">Star Shooters</a> &middot; <a href="#club-valley-cross-trailers">Valley Cross Trailers</a> &middot; <a href="#club-roundup-workshop">Roundup Workshop</a> &middot; <a href="#club-wag-arounds">Wag Arounds</a> &middot; <a href="#club-jamm-country-line-dancers">JAMM Country Line Dancers</a></p></li>
 <li><h3><a href="https://www.google.com/maps/dir/?api=1&amp;destination=North%20Spokane%20Dance%20Center%2C%207424%20N%20Freya%20St%2C%20Spokane%2C%20WA%2099217" target="_blank" rel="noopener" title="Get directions to North Spokane Dance Center">North Spokane Dance Center<span class="sr"> (directions, opens in a new tab)</span></a></h3><p class="addr"><a class="addrlink" href="https://www.google.com/maps/dir/?api=1&amp;destination=North%20Spokane%20Dance%20Center%2C%207424%20N%20Freya%20St%2C%20Spokane%2C%20WA%2099217" target="_blank" rel="noopener">7424 N Freya St, Spokane, WA 99217<span class="sr"> (directions, opens in a new tab)</span></a></p><p class="hclubs"><span class="lbl">Clubs</span> <a href="#club-wild-rose-ramblers">Wild Rose Ramblers</a> &middot; <a href="#club-model-t-squares">Model T Squares</a> &middot; <a href="#club-jamm-country-line-dancers">JAMM Country Line Dancers</a></p></li>
 <li><h3><a href="https://www.google.com/maps/dir/?api=1&amp;destination=East%20Spokane%20Grange%2C%201621%20N%20Park%20Rd%2C%20Spokane%20Valley%2C%20WA%2099212" target="_blank" rel="noopener" title="Get directions to East Spokane Grange">East Spokane Grange<span class="sr"> (directions, opens in a new tab)</span></a></h3><p class="addr"><a class="addrlink" href="https://www.google.com/maps/dir/?api=1&amp;destination=East%20Spokane%20Grange%2C%201621%20N%20Park%20Rd%2C%20Spokane%20Valley%2C%20WA%2099212" target="_blank" rel="noopener">1621 N Park Rd, Spokane Valley, WA 99212<span class="sr"> (directions, opens in a new tab)</span></a></p><p class="hclubs"><span class="lbl">Clubs</span> <a href="#club-octoplus">Octoplus</a> &middot; <a href="#club-spokane-carousels">Spokane Carousels</a></p></li>
-<li><h3><a href="https://www.google.com/maps/dir/?api=1&amp;destination=Harding%20Family%20Center%2C%20411%20N%2015th%20St%2C%20Coeur%20d%27Alene%2C%20ID%2083814" target="_blank" rel="noopener" title="Get directions to Harding Family Center">Harding Family Center<span class="sr"> (directions, opens in a new tab)</span></a></h3><p class="addr"><a class="addrlink" href="https://www.google.com/maps/dir/?api=1&amp;destination=Harding%20Family%20Center%2C%20411%20N%2015th%20St%2C%20Coeur%20d%27Alene%2C%20ID%2083814" target="_blank" rel="noopener">411 N 15th St, Coeur d’Alene, ID 83814<span class="sr"> (directions, opens in a new tab)</span></a></p><p class="hclubs"><span class="lbl">Clubs</span> <a href="#club-coeurly-qs">Coeurly Qs</a></p></li>
+<li><h3><a href="https://www.google.com/maps/dir/?api=1&amp;destination=Harding%20Family%20Center%2C%20411%20N%2015th%20St%2C%20Coeur%20d%E2%80%99Alene%2C%20ID%2083814" target="_blank" rel="noopener" title="Get directions to Harding Family Center">Harding Family Center<span class="sr"> (directions, opens in a new tab)</span></a></h3><p class="addr"><a class="addrlink" href="https://www.google.com/maps/dir/?api=1&amp;destination=Harding%20Family%20Center%2C%20411%20N%2015th%20St%2C%20Coeur%20d%E2%80%99Alene%2C%20ID%2083814" target="_blank" rel="noopener">411 N 15th St, Coeur d’Alene, ID 83814<span class="sr"> (directions, opens in a new tab)</span></a></p><p class="hclubs"><span class="lbl">Clubs</span> <a href="#club-coeurly-qs">Coeurly Qs</a></p></li>
 <li><h3><a href="https://www.google.com/maps/dir/?api=1&amp;destination=Sandpoint%20Community%20Hall%2C%20204%20S%201st%20Ave%2C%20Sandpoint%2C%20ID" target="_blank" rel="noopener" title="Get directions to Sandpoint Community Hall">Sandpoint Community Hall<span class="sr"> (directions, opens in a new tab)</span></a></h3><p class="addr"><a class="addrlink" href="https://www.google.com/maps/dir/?api=1&amp;destination=Sandpoint%20Community%20Hall%2C%20204%20S%201st%20Ave%2C%20Sandpoint%2C%20ID" target="_blank" rel="noopener">204 S 1st Ave, Sandpoint, ID<span class="sr"> (directions, opens in a new tab)</span></a></p><p class="hclubs"><span class="lbl">Clubs</span> <a href="#club-hoodoo-valley-hoedowners">Hoodoo Valley Hoedowners</a></p></li>
 <li><h3><a href="https://www.google.com/maps/dir/?api=1&amp;destination=Twin%20City%20Square%20%26%20Round%20Dance%20Center%2C%202130%205th%20Ave%2C%20Clarkston%2C%20WA%2099403" target="_blank" rel="noopener" title="Get directions to Twin City Square &amp; Round Dance Center">Twin City Square &amp; Round Dance Center<span class="sr"> (directions, opens in a new tab)</span></a></h3><p class="addr"><a class="addrlink" href="https://www.google.com/maps/dir/?api=1&amp;destination=Twin%20City%20Square%20%26%20Round%20Dance%20Center%2C%202130%205th%20Ave%2C%20Clarkston%2C%20WA%2099403" target="_blank" rel="noopener">2130 5th Ave, Clarkston, WA 99403<span class="sr"> (directions, opens in a new tab)</span></a></p><p class="hclubs"><span class="lbl">Clubs</span> <a href="#club-twin-city-twirlers">Twin City Twirlers</a></p></li>
+<!--HALLS-END-->
 </ul>
 </div>
 </div>
@@ -269,149 +272,87 @@ footer.foot{padding:44px 0 30px}
 <button class="chip" data-f="clog" aria-pressed="false">Clogging</button>
 </div></div>
 <ul class="clubcards" id="clubGrid" aria-label="List of area clubs">
-<!-- TODO(Council): search this file for "TODO(Council)" to find every spot that still needs a club website, phone or email. Each one has instructions inside the comment. -->
-<li class="club" id="club-coeurly-qs" data-type="square">
+<!--CLUBS-START-->
+<li class="club" id="club-coeurly-qs" data-type="square" data-halls="hfc">
 <h3>Coeurly Qs</h3>
 <p class="what">Mainstream squares <span class="when">&middot; 1st Saturday</span></p>
-<p class="where"><span class="lbl">Where</span><span class="val"><span class="hall"><a href="https://www.google.com/maps/dir/?api=1&amp;destination=Harding%20Family%20Center%2C%20411%20N%2015th%20St%2C%20Coeur%20d%27Alene%2C%20ID%2083814" target="_blank" rel="noopener" title="Get directions to Harding Family Center">Harding Family Center<span class="sr"> (directions, opens in a new tab)</span></a><span class="addr"><a class="addrlink" href="https://www.google.com/maps/dir/?api=1&amp;destination=Harding%20Family%20Center%2C%20411%20N%2015th%20St%2C%20Coeur%20d%27Alene%2C%20ID%2083814" target="_blank" rel="noopener">411 N 15th St, Coeur d’Alene, ID 83814<span class="sr"> (directions, opens in a new tab)</span></a></span></span></span></p>
-<p class="contact">
-<!-- TODO(Council) Coeurly Qs WEBSITE: replace this comment with <span class="ci"><span class="lbl">Website</span><span class="val"><a href="https://EXAMPLE.org" target="_blank" rel="noopener">EXAMPLE.org</a></span></span>   (no website? just delete this comment) -->
-<!-- TODO(Council) Coeurly Qs PHONE: replace this comment with <span class="ci"><span class="lbl">Phone</span><span class="val"><a href="tel:+15095550123">(509) 555-0123</a></span></span>   (no phone? just delete this comment) -->
-<!-- TODO(Council) Coeurly Qs EMAIL: replace this comment with <span class="ci"><span class="lbl">Email</span><span class="val"><a href="mailto:name@example.org">name@example.org</a></span></span>   (no email? just delete this comment) -->
-</p>
+<p class="where"><span class="lbl">Where</span><span class="val"><span class="hall"><a href="https://www.google.com/maps/dir/?api=1&amp;destination=Harding%20Family%20Center%2C%20411%20N%2015th%20St%2C%20Coeur%20d%E2%80%99Alene%2C%20ID%2083814" target="_blank" rel="noopener" title="Get directions to Harding Family Center">Harding Family Center<span class="sr"> (directions, opens in a new tab)</span></a><span class="addr"><a class="addrlink" href="https://www.google.com/maps/dir/?api=1&amp;destination=Harding%20Family%20Center%2C%20411%20N%2015th%20St%2C%20Coeur%20d%E2%80%99Alene%2C%20ID%2083814" target="_blank" rel="noopener">411 N 15th St, Coeur d’Alene, ID 83814<span class="sr"> (directions, opens in a new tab)</span></a></span></span></span></p>
 </li>
-<li class="club" id="club-wild-rose-ramblers" data-type="square">
+<li class="club" id="club-wild-rose-ramblers" data-type="square" data-halls="nsdc" data-site="https://wildroseramblers.org/">
 <h3>Wild Rose Ramblers</h3>
 <p class="what">Square dance <span class="when">&middot; 1st Saturday</span></p>
 <p class="where"><span class="lbl">Where</span><span class="val"><span class="hall"><a href="https://www.google.com/maps/dir/?api=1&amp;destination=North%20Spokane%20Dance%20Center%2C%207424%20N%20Freya%20St%2C%20Spokane%2C%20WA%2099217" target="_blank" rel="noopener" title="Get directions to North Spokane Dance Center">North Spokane Dance Center<span class="sr"> (directions, opens in a new tab)</span></a><span class="addr"><a class="addrlink" href="https://www.google.com/maps/dir/?api=1&amp;destination=North%20Spokane%20Dance%20Center%2C%207424%20N%20Freya%20St%2C%20Spokane%2C%20WA%2099217" target="_blank" rel="noopener">7424 N Freya St, Spokane, WA 99217<span class="sr"> (directions, opens in a new tab)</span></a></span></span></span></p>
 <p class="contact">
 <span class="ci"><span class="lbl">Website</span><span class="val"><a href="https://wildroseramblers.org/" target="_blank" rel="noopener">wildroseramblers.org<span class="sr"> (opens in a new tab)</span></a></span></span>
-<!-- TODO(Council) Wild Rose Ramblers PHONE: replace this comment with <span class="ci"><span class="lbl">Phone</span><span class="val"><a href="tel:+15095550123">(509) 555-0123</a></span></span>   (no phone? just delete this comment) -->
-<!-- TODO(Council) Wild Rose Ramblers EMAIL: replace this comment with <span class="ci"><span class="lbl">Email</span><span class="val"><a href="mailto:name@example.org">name@example.org</a></span></span>   (no email? just delete this comment) -->
 </p>
 </li>
-<li class="club" id="club-diamond-squares" data-type="square">
+<li class="club" id="club-diamond-squares" data-type="square" data-halls="wdc">
 <h3>Diamond Squares</h3>
 <p class="what">Mainstream squares <span class="when">&middot; 2nd Saturday</span></p>
 <p class="where"><span class="lbl">Where</span><span class="val"><span class="hall"><a href="https://www.google.com/maps/dir/?api=1&amp;destination=Western%20Dance%20Center%2C%201901%20N%20Sullivan%20Rd%2C%20Spokane%20Valley%2C%20WA%2099216" target="_blank" rel="noopener" title="Get directions to Western Dance Center">Western Dance Center<span class="sr"> (directions, opens in a new tab)</span></a><span class="addr"><a class="addrlink" href="https://www.google.com/maps/dir/?api=1&amp;destination=Western%20Dance%20Center%2C%201901%20N%20Sullivan%20Rd%2C%20Spokane%20Valley%2C%20WA%2099216" target="_blank" rel="noopener">1901 N Sullivan Rd, Spokane Valley, WA 99216<span class="sr"> (directions, opens in a new tab)</span></a></span></span></span></p>
-<p class="contact">
-<!-- TODO(Council) Diamond Squares WEBSITE: replace this comment with <span class="ci"><span class="lbl">Website</span><span class="val"><a href="https://EXAMPLE.org" target="_blank" rel="noopener">EXAMPLE.org</a></span></span>   (no website? just delete this comment) -->
-<!-- TODO(Council) Diamond Squares PHONE: replace this comment with <span class="ci"><span class="lbl">Phone</span><span class="val"><a href="tel:+15095550123">(509) 555-0123</a></span></span>   (no phone? just delete this comment) -->
-<!-- TODO(Council) Diamond Squares EMAIL: replace this comment with <span class="ci"><span class="lbl">Email</span><span class="val"><a href="mailto:name@example.org">name@example.org</a></span></span>   (no email? just delete this comment) -->
-</p>
 </li>
-<li class="club" id="club-model-t-squares" data-type="square">
+<li class="club" id="club-model-t-squares" data-type="square" data-halls="nsdc">
 <h3>Model T Squares</h3>
 <p class="what">Mainstream squares <span class="when">&middot; 3rd Saturday</span></p>
 <p class="where"><span class="lbl">Where</span><span class="val"><span class="hall"><a href="https://www.google.com/maps/dir/?api=1&amp;destination=North%20Spokane%20Dance%20Center%2C%207424%20N%20Freya%20St%2C%20Spokane%2C%20WA%2099217" target="_blank" rel="noopener" title="Get directions to North Spokane Dance Center">North Spokane Dance Center<span class="sr"> (directions, opens in a new tab)</span></a><span class="addr"><a class="addrlink" href="https://www.google.com/maps/dir/?api=1&amp;destination=North%20Spokane%20Dance%20Center%2C%207424%20N%20Freya%20St%2C%20Spokane%2C%20WA%2099217" target="_blank" rel="noopener">7424 N Freya St, Spokane, WA 99217<span class="sr"> (directions, opens in a new tab)</span></a></span></span></span></p>
-<p class="contact">
-<!-- TODO(Council) Model T Squares WEBSITE: replace this comment with <span class="ci"><span class="lbl">Website</span><span class="val"><a href="https://EXAMPLE.org" target="_blank" rel="noopener">EXAMPLE.org</a></span></span>   (no website? just delete this comment) -->
-<!-- TODO(Council) Model T Squares PHONE: replace this comment with <span class="ci"><span class="lbl">Phone</span><span class="val"><a href="tel:+15095550123">(509) 555-0123</a></span></span>   (no phone? just delete this comment) -->
-<!-- TODO(Council) Model T Squares EMAIL: replace this comment with <span class="ci"><span class="lbl">Email</span><span class="val"><a href="mailto:name@example.org">name@example.org</a></span></span>   (no email? just delete this comment) -->
-</p>
 </li>
-<li class="club" id="club-star-shooters" data-type="square">
+<li class="club" id="club-star-shooters" data-type="square" data-halls="wdc">
 <h3>Star Shooters</h3>
 <p class="what">Mainstream squares <span class="when">&middot; 4th Saturday</span></p>
 <p class="where"><span class="lbl">Where</span><span class="val"><span class="hall"><a href="https://www.google.com/maps/dir/?api=1&amp;destination=Western%20Dance%20Center%2C%201901%20N%20Sullivan%20Rd%2C%20Spokane%20Valley%2C%20WA%2099216" target="_blank" rel="noopener" title="Get directions to Western Dance Center">Western Dance Center<span class="sr"> (directions, opens in a new tab)</span></a><span class="addr"><a class="addrlink" href="https://www.google.com/maps/dir/?api=1&amp;destination=Western%20Dance%20Center%2C%201901%20N%20Sullivan%20Rd%2C%20Spokane%20Valley%2C%20WA%2099216" target="_blank" rel="noopener">1901 N Sullivan Rd, Spokane Valley, WA 99216<span class="sr"> (directions, opens in a new tab)</span></a></span></span></span></p>
-<p class="contact">
-<!-- TODO(Council) Star Shooters WEBSITE: replace this comment with <span class="ci"><span class="lbl">Website</span><span class="val"><a href="https://EXAMPLE.org" target="_blank" rel="noopener">EXAMPLE.org</a></span></span>   (no website? just delete this comment) -->
-<!-- TODO(Council) Star Shooters PHONE: replace this comment with <span class="ci"><span class="lbl">Phone</span><span class="val"><a href="tel:+15095550123">(509) 555-0123</a></span></span>   (no phone? just delete this comment) -->
-<!-- TODO(Council) Star Shooters EMAIL: replace this comment with <span class="ci"><span class="lbl">Email</span><span class="val"><a href="mailto:name@example.org">name@example.org</a></span></span>   (no email? just delete this comment) -->
-</p>
 </li>
-<li class="club" id="club-valley-cross-trailers" data-type="square">
+<li class="club" id="club-valley-cross-trailers" data-type="square" data-halls="wdc">
 <h3>Valley Cross Trailers</h3>
 <p class="what">Plus (3rd Fri) and Mainstream (4th Fri) <span class="when">&middot; Fridays</span></p>
 <p class="where"><span class="lbl">Where</span><span class="val"><span class="hall"><a href="https://www.google.com/maps/dir/?api=1&amp;destination=Western%20Dance%20Center%2C%201901%20N%20Sullivan%20Rd%2C%20Spokane%20Valley%2C%20WA%2099216" target="_blank" rel="noopener" title="Get directions to Western Dance Center">Western Dance Center<span class="sr"> (directions, opens in a new tab)</span></a><span class="addr"><a class="addrlink" href="https://www.google.com/maps/dir/?api=1&amp;destination=Western%20Dance%20Center%2C%201901%20N%20Sullivan%20Rd%2C%20Spokane%20Valley%2C%20WA%2099216" target="_blank" rel="noopener">1901 N Sullivan Rd, Spokane Valley, WA 99216<span class="sr"> (directions, opens in a new tab)</span></a></span></span></span></p>
-<p class="contact">
-<!-- TODO(Council) Valley Cross Trailers WEBSITE: replace this comment with <span class="ci"><span class="lbl">Website</span><span class="val"><a href="https://EXAMPLE.org" target="_blank" rel="noopener">EXAMPLE.org</a></span></span>   (no website? just delete this comment) -->
-<!-- TODO(Council) Valley Cross Trailers PHONE: replace this comment with <span class="ci"><span class="lbl">Phone</span><span class="val"><a href="tel:+15095550123">(509) 555-0123</a></span></span>   (no phone? just delete this comment) -->
-<!-- TODO(Council) Valley Cross Trailers EMAIL: replace this comment with <span class="ci"><span class="lbl">Email</span><span class="val"><a href="mailto:name@example.org">name@example.org</a></span></span>   (no email? just delete this comment) -->
-</p>
 </li>
-<li class="club" id="club-octoplus" data-type="square">
+<li class="club" id="club-octoplus" data-type="square" data-halls="esg">
 <h3>Octoplus</h3>
 <p class="what">Plus Squares DBD Workshop/Dance <span class="when">&middot; Tuesdays, year-round</span></p>
 <p class="where"><span class="lbl">Where</span><span class="val"><span class="hall"><a href="https://www.google.com/maps/dir/?api=1&amp;destination=East%20Spokane%20Grange%2C%201621%20N%20Park%20Rd%2C%20Spokane%20Valley%2C%20WA%2099212" target="_blank" rel="noopener" title="Get directions to East Spokane Grange">East Spokane Grange<span class="sr"> (directions, opens in a new tab)</span></a><span class="addr"><a class="addrlink" href="https://www.google.com/maps/dir/?api=1&amp;destination=East%20Spokane%20Grange%2C%201621%20N%20Park%20Rd%2C%20Spokane%20Valley%2C%20WA%2099212" target="_blank" rel="noopener">1621 N Park Rd, Spokane Valley, WA 99212<span class="sr"> (directions, opens in a new tab)</span></a></span></span></span></p>
-<p class="contact">
-<!-- TODO(Council) Octoplus WEBSITE: replace this comment with <span class="ci"><span class="lbl">Website</span><span class="val"><a href="https://EXAMPLE.org" target="_blank" rel="noopener">EXAMPLE.org</a></span></span>   (no website? just delete this comment) -->
-<!-- TODO(Council) Octoplus PHONE: replace this comment with <span class="ci"><span class="lbl">Phone</span><span class="val"><a href="tel:+15095550123">(509) 555-0123</a></span></span>   (no phone? just delete this comment) -->
-<!-- TODO(Council) Octoplus EMAIL: replace this comment with <span class="ci"><span class="lbl">Email</span><span class="val"><a href="mailto:name@example.org">name@example.org</a></span></span>   (no email? just delete this comment) -->
-</p>
 </li>
-<li class="club" id="club-hoodoo-valley-hoedowners" data-type="square">
+<li class="club" id="club-hoodoo-valley-hoedowners" data-type="square" data-halls="sph">
 <h3>Hoodoo Valley Hoedowners</h3>
 <p class="what">Mainstream squares <span class="when">&middot; Dates vary, contact club</span></p>
 <p class="where"><span class="lbl">Where</span><span class="val"><span class="hall"><a href="https://www.google.com/maps/dir/?api=1&amp;destination=Sandpoint%20Community%20Hall%2C%20204%20S%201st%20Ave%2C%20Sandpoint%2C%20ID" target="_blank" rel="noopener" title="Get directions to Sandpoint Community Hall">Sandpoint Community Hall<span class="sr"> (directions, opens in a new tab)</span></a><span class="addr"><a class="addrlink" href="https://www.google.com/maps/dir/?api=1&amp;destination=Sandpoint%20Community%20Hall%2C%20204%20S%201st%20Ave%2C%20Sandpoint%2C%20ID" target="_blank" rel="noopener">204 S 1st Ave, Sandpoint, ID<span class="sr"> (directions, opens in a new tab)</span></a></span></span></span></p>
-<p class="contact">
-<!-- TODO(Council) Hoodoo Valley Hoedowners WEBSITE: replace this comment with <span class="ci"><span class="lbl">Website</span><span class="val"><a href="https://EXAMPLE.org" target="_blank" rel="noopener">EXAMPLE.org</a></span></span>   (no website? just delete this comment) -->
-<!-- TODO(Council) Hoodoo Valley Hoedowners PHONE: replace this comment with <span class="ci"><span class="lbl">Phone</span><span class="val"><a href="tel:+15095550123">(509) 555-0123</a></span></span>   (no phone? just delete this comment) -->
-<!-- TODO(Council) Hoodoo Valley Hoedowners EMAIL: replace this comment with <span class="ci"><span class="lbl">Email</span><span class="val"><a href="mailto:name@example.org">name@example.org</a></span></span>   (no email? just delete this comment) -->
-</p>
 </li>
-<li class="club" id="club-twin-city-twirlers" data-type="square round">
+<li class="club" id="club-twin-city-twirlers" data-type="square round" data-halls="twc" data-site="http://www.twincitytwirlers.com/">
 <h3>Twin City Twirlers</h3>
 <p class="what">Mainstream squares and rounds <span class="when">&middot; 1st &amp; 3rd Saturdays</span></p>
 <p class="where"><span class="lbl">Where</span><span class="val"><span class="hall"><a href="https://www.google.com/maps/dir/?api=1&amp;destination=Twin%20City%20Square%20%26%20Round%20Dance%20Center%2C%202130%205th%20Ave%2C%20Clarkston%2C%20WA%2099403" target="_blank" rel="noopener" title="Get directions to Twin City Square &amp; Round Dance Center">Twin City Square &amp; Round Dance Center<span class="sr"> (directions, opens in a new tab)</span></a><span class="addr"><a class="addrlink" href="https://www.google.com/maps/dir/?api=1&amp;destination=Twin%20City%20Square%20%26%20Round%20Dance%20Center%2C%202130%205th%20Ave%2C%20Clarkston%2C%20WA%2099403" target="_blank" rel="noopener">2130 5th Ave, Clarkston, WA 99403<span class="sr"> (directions, opens in a new tab)</span></a></span></span></span></p>
 <p class="contact">
 <span class="ci"><span class="lbl">Website</span><span class="val"><a href="http://www.twincitytwirlers.com/" target="_blank" rel="noopener">twincitytwirlers.com<span class="sr"> (opens in a new tab)</span></a></span></span>
-<!-- TODO(Council) Twin City Twirlers PHONE: replace this comment with <span class="ci"><span class="lbl">Phone</span><span class="val"><a href="tel:+15095550123">(509) 555-0123</a></span></span>   (no phone? just delete this comment) -->
-<!-- TODO(Council) Twin City Twirlers EMAIL: replace this comment with <span class="ci"><span class="lbl">Email</span><span class="val"><a href="mailto:name@example.org">name@example.org</a></span></span>   (no email? just delete this comment) -->
 </p>
 </li>
-<li class="club" id="club-roundup-workshop" data-type="round">
+<li class="club" id="club-roundup-workshop" data-type="round" data-halls="wdc">
 <h3>Roundup Workshop</h3>
 <p class="what">Round dance <span class="when">&middot; Tuesdays</span></p>
 <p class="where"><span class="lbl">Where</span><span class="val"><span class="hall"><a href="https://www.google.com/maps/dir/?api=1&amp;destination=Western%20Dance%20Center%2C%201901%20N%20Sullivan%20Rd%2C%20Spokane%20Valley%2C%20WA%2099216" target="_blank" rel="noopener" title="Get directions to Western Dance Center">Western Dance Center<span class="sr"> (directions, opens in a new tab)</span></a><span class="addr"><a class="addrlink" href="https://www.google.com/maps/dir/?api=1&amp;destination=Western%20Dance%20Center%2C%201901%20N%20Sullivan%20Rd%2C%20Spokane%20Valley%2C%20WA%2099216" target="_blank" rel="noopener">1901 N Sullivan Rd, Spokane Valley, WA 99216<span class="sr"> (directions, opens in a new tab)</span></a></span></span></span></p>
-<p class="contact">
-<!-- TODO(Council) Roundup Workshop WEBSITE: replace this comment with <span class="ci"><span class="lbl">Website</span><span class="val"><a href="https://EXAMPLE.org" target="_blank" rel="noopener">EXAMPLE.org</a></span></span>   (no website? just delete this comment) -->
-<!-- TODO(Council) Roundup Workshop PHONE: replace this comment with <span class="ci"><span class="lbl">Phone</span><span class="val"><a href="tel:+15095550123">(509) 555-0123</a></span></span>   (no phone? just delete this comment) -->
-<!-- TODO(Council) Roundup Workshop EMAIL: replace this comment with <span class="ci"><span class="lbl">Email</span><span class="val"><a href="mailto:name@example.org">name@example.org</a></span></span>   (no email? just delete this comment) -->
-</p>
 </li>
-<li class="club" id="club-spokane-carousels" data-type="round">
+<li class="club" id="club-spokane-carousels" data-type="round" data-halls="esg">
 <h3>Spokane Carousels</h3>
 <p class="what">Round dance <span class="when">&middot; First three Thursdays</span></p>
 <p class="where"><span class="lbl">Where</span><span class="val"><span class="hall"><a href="https://www.google.com/maps/dir/?api=1&amp;destination=East%20Spokane%20Grange%2C%201621%20N%20Park%20Rd%2C%20Spokane%20Valley%2C%20WA%2099212" target="_blank" rel="noopener" title="Get directions to East Spokane Grange">East Spokane Grange<span class="sr"> (directions, opens in a new tab)</span></a><span class="addr"><a class="addrlink" href="https://www.google.com/maps/dir/?api=1&amp;destination=East%20Spokane%20Grange%2C%201621%20N%20Park%20Rd%2C%20Spokane%20Valley%2C%20WA%2099212" target="_blank" rel="noopener">1621 N Park Rd, Spokane Valley, WA 99212<span class="sr"> (directions, opens in a new tab)</span></a></span></span></span></p>
-<p class="contact">
-<!-- TODO(Council) Spokane Carousels WEBSITE: replace this comment with <span class="ci"><span class="lbl">Website</span><span class="val"><a href="https://EXAMPLE.org" target="_blank" rel="noopener">EXAMPLE.org</a></span></span>   (no website? just delete this comment) -->
-<!-- TODO(Council) Spokane Carousels PHONE: replace this comment with <span class="ci"><span class="lbl">Phone</span><span class="val"><a href="tel:+15095550123">(509) 555-0123</a></span></span>   (no phone? just delete this comment) -->
-<!-- TODO(Council) Spokane Carousels EMAIL: replace this comment with <span class="ci"><span class="lbl">Email</span><span class="val"><a href="mailto:name@example.org">name@example.org</a></span></span>   (no email? just delete this comment) -->
-</p>
 </li>
-<li class="club" id="club-wag-arounds" data-type="round">
+<li class="club" id="club-wag-arounds" data-type="round" data-halls="wdc">
 <h3>Wag Arounds</h3>
 <p class="what">Round dance, Phases 2–5 <span class="when">&middot; 1st Sunday and 2nd Friday</span></p>
 <p class="where"><span class="lbl">Where</span><span class="val"><span class="hall"><a href="https://www.google.com/maps/dir/?api=1&amp;destination=Western%20Dance%20Center%2C%201901%20N%20Sullivan%20Rd%2C%20Spokane%20Valley%2C%20WA%2099216" target="_blank" rel="noopener" title="Get directions to Western Dance Center">Western Dance Center<span class="sr"> (directions, opens in a new tab)</span></a><span class="addr"><a class="addrlink" href="https://www.google.com/maps/dir/?api=1&amp;destination=Western%20Dance%20Center%2C%201901%20N%20Sullivan%20Rd%2C%20Spokane%20Valley%2C%20WA%2099216" target="_blank" rel="noopener">1901 N Sullivan Rd, Spokane Valley, WA 99216<span class="sr"> (directions, opens in a new tab)</span></a></span></span></span></p>
-<p class="contact">
-<!-- TODO(Council) Wag Arounds WEBSITE: replace this comment with <span class="ci"><span class="lbl">Website</span><span class="val"><a href="https://EXAMPLE.org" target="_blank" rel="noopener">EXAMPLE.org</a></span></span>   (no website? just delete this comment) -->
-<!-- TODO(Council) Wag Arounds PHONE: replace this comment with <span class="ci"><span class="lbl">Phone</span><span class="val"><a href="tel:+15095550123">(509) 555-0123</a></span></span>   (no phone? just delete this comment) -->
-<!-- TODO(Council) Wag Arounds EMAIL: replace this comment with <span class="ci"><span class="lbl">Email</span><span class="val"><a href="mailto:name@example.org">name@example.org</a></span></span>   (no email? just delete this comment) -->
-</p>
 </li>
-<li class="club" id="club-jamm-country-line-dancers" data-type="line">
+<li class="club" id="club-jamm-country-line-dancers" data-type="line" data-halls="nsdc wdc" data-site="https://www.jammcountrylinedancing.com/">
 <h3>JAMM Country Line Dancers</h3>
 <p class="what">Western line dancing <span class="when">&middot; Mon, Tue and Fri</span></p>
 <p class="where"><span class="lbl">Where</span><span class="val"><span class="hall"><a href="https://www.google.com/maps/dir/?api=1&amp;destination=North%20Spokane%20Dance%20Center%2C%207424%20N%20Freya%20St%2C%20Spokane%2C%20WA%2099217" target="_blank" rel="noopener" title="Get directions to North Spokane Dance Center">North Spokane Dance Center<span class="sr"> (directions, opens in a new tab)</span></a><span class="addr"><a class="addrlink" href="https://www.google.com/maps/dir/?api=1&amp;destination=North%20Spokane%20Dance%20Center%2C%207424%20N%20Freya%20St%2C%20Spokane%2C%20WA%2099217" target="_blank" rel="noopener">7424 N Freya St, Spokane, WA 99217<span class="sr"> (directions, opens in a new tab)</span></a></span></span><span class="hall"><a href="https://www.google.com/maps/dir/?api=1&amp;destination=Western%20Dance%20Center%2C%201901%20N%20Sullivan%20Rd%2C%20Spokane%20Valley%2C%20WA%2099216" target="_blank" rel="noopener" title="Get directions to Western Dance Center">Western Dance Center<span class="sr"> (directions, opens in a new tab)</span></a><span class="addr"><a class="addrlink" href="https://www.google.com/maps/dir/?api=1&amp;destination=Western%20Dance%20Center%2C%201901%20N%20Sullivan%20Rd%2C%20Spokane%20Valley%2C%20WA%2099216" target="_blank" rel="noopener">1901 N Sullivan Rd, Spokane Valley, WA 99216<span class="sr"> (directions, opens in a new tab)</span></a></span></span></span></p>
 <p class="contact">
 <span class="ci"><span class="lbl">Website</span><span class="val"><a href="https://www.jammcountrylinedancing.com/" target="_blank" rel="noopener">jammcountrylinedancing.com<span class="sr"> (opens in a new tab)</span></a></span></span>
-<!-- TODO(Council) JAMM Country Line Dancers PHONE: replace this comment with <span class="ci"><span class="lbl">Phone</span><span class="val"><a href="tel:+15095550123">(509) 555-0123</a></span></span>   (no phone? just delete this comment) -->
-<!-- TODO(Council) JAMM Country Line Dancers EMAIL: replace this comment with <span class="ci"><span class="lbl">Email</span><span class="val"><a href="mailto:name@example.org">name@example.org</a></span></span>   (no email? just delete this comment) -->
 </p>
 </li>
-<li class="club" id="club-heart-beats" data-type="clog">
+<li class="club" id="club-heart-beats" data-type="clog" data-halls="">
 <h3>Heart Beats</h3>
 <p class="what">Clogging <span class="when">&middot; Wednesday mornings</span></p>
-<p class="where"><span class="lbl">Where</span><span class="val"><span class="hall"><a href="https://www.google.com/maps/dir/?api=1&amp;destination=Deer%20Park%2C%20WA" target="_blank" rel="noopener" title="Get directions to Deer Park, WA">Deer Park, WA<span class="sr"> (directions, opens in a new tab)</span></a></span></span>
-<!-- TODO(Council) Heart Beats HALL: add the hall name and street address, like the other clubs. Copy the "hall" part of any card above and change the words and the link. -->
-</p>
-<p class="contact">
-<!-- TODO(Council) Heart Beats WEBSITE: replace this comment with <span class="ci"><span class="lbl">Website</span><span class="val"><a href="https://EXAMPLE.org" target="_blank" rel="noopener">EXAMPLE.org</a></span></span>   (no website? just delete this comment) -->
-<!-- TODO(Council) Heart Beats PHONE: replace this comment with <span class="ci"><span class="lbl">Phone</span><span class="val"><a href="tel:+15095550123">(509) 555-0123</a></span></span>   (no phone? just delete this comment) -->
-<!-- TODO(Council) Heart Beats EMAIL: replace this comment with <span class="ci"><span class="lbl">Email</span><span class="val"><a href="mailto:name@example.org">name@example.org</a></span></span>   (no email? just delete this comment) -->
-</p>
+<p class="where"><span class="lbl">Where</span><span class="val"><span class="hall"><a href="https://www.google.com/maps/dir/?api=1&amp;destination=Deer%20Park%2C%20WA" target="_blank" rel="noopener" title="Get directions to Deer Park, WA">Deer Park, WA<span class="sr"> (directions, opens in a new tab)</span></a></span></span></p>
 </li>
+<!--CLUBS-END-->
 </ul>
 <p class="sr" id="clubCount" role="status" aria-live="polite"></p>
 </div>
@@ -445,7 +386,7 @@ footer.foot{padding:44px 0 30px}
 <nav aria-label="Around Spokane" class="footcol"><h2>Around Spokane</h2><ul>
 <li><a href="https://www.google.com/maps/dir/?api=1&amp;destination=Western%20Dance%20Center%2C%201901%20N%20Sullivan%20Rd%2C%20Spokane%20Valley%2C%20WA%2099216" target="_blank" rel="noopener">Western Dance Center<span class="sr"> (directions, opens in a new tab)</span></a></li><li><a href="https://www.google.com/maps/dir/?api=1&amp;destination=North%20Spokane%20Dance%20Center%2C%207424%20N%20Freya%20St%2C%20Spokane%2C%20WA%2099217" target="_blank" rel="noopener">North Spokane Dance Center<span class="sr"> (directions, opens in a new tab)</span></a></li><li><a href="https://www.google.com/maps/dir/?api=1&amp;destination=East%20Spokane%20Grange%2C%201621%20N%20Park%20Rd%2C%20Spokane%20Valley%2C%20WA%2099212" target="_blank" rel="noopener">East Spokane Grange<span class="sr"> (directions, opens in a new tab)</span></a></li><li><a href="https://www.google.com/maps/dir/?api=1&amp;destination=Harding%20Family%20Center%2C%20411%20N%2015th%20St%2C%20Coeur%20d%27Alene%2C%20ID%2083814" target="_blank" rel="noopener">Harding Family Center<span class="sr"> (directions, opens in a new tab)</span></a></li><li><a href="https://www.google.com/maps/dir/?api=1&amp;destination=Sandpoint%20Community%20Hall%2C%20204%20S%201st%20Ave%2C%20Sandpoint%2C%20ID" target="_blank" rel="noopener">Sandpoint Community Hall<span class="sr"> (directions, opens in a new tab)</span></a></li><li><a href="https://www.google.com/maps/dir/?api=1&amp;destination=Twin%20City%20Square%20&%20Round%20Dance%20Center%2C%202130%205th%20Ave%2C%20Clarkston%2C%20WA%2099403" target="_blank" rel="noopener">Twin City Dance Center<span class="sr"> (directions, opens in a new tab)</span></a></li>
 </ul>
-<h2 class="footh2b">Club websites</h2><ul>
+<h2 class="footh2b">Club websites</h2><ul id="footClubs">
 <li><a href="https://wildroseramblers.org/" target="_blank" rel="noopener">Wild Rose Ramblers<span class="sr"> (opens in a new tab)</span></a></li>
 <li><a href="https://www.jammcountrylinedancing.com/" target="_blank" rel="noopener">JAMM Country Line Dancers<span class="sr"> (opens in a new tab)</span></a></li>
 <li><a href="http://www.twincitytwirlers.com/" target="_blank" rel="noopener">Twin City Twirlers<span class="sr"> (opens in a new tab)</span></a></li>
@@ -479,13 +420,18 @@ b.setAttribute("aria-pressed","true");show(b.getAttribute("data-f"));
 <script>
 (function(){
 var halls=[
-{id:"wdc",name:"Western Dance Center",addr:"1901 N Sullivan Rd",city:"Spokane Valley, WA 99216",x:307,y:233,clubs:[{n:"Diamond Squares"},{n:"Star Shooters"},{n:"Valley Cross Trailers"},{n:"Roundup Workshop (rounds)"},{n:"Wag Arounds (rounds)"},{n:"JAMM Country Line Dancers",u:"https://www.jammcountrylinedancing.com/"}]},
-{id:"nsdc",name:"North Spokane Dance Center",addr:"7424 N Freya St",city:"Spokane, WA 99217",x:160,y:160,clubs:[{n:"Wild Rose Ramblers",u:"https://wildroseramblers.org/"},{n:"Model T Squares"},{n:"JAMM Country Line Dancers",u:"https://www.jammcountrylinedancing.com/"}]},
-{id:"esg",name:"East Spokane Grange",addr:"1621 N Park Rd",city:"Spokane Valley, WA 99212",x:244,y:243,clubs:[{n:"Octoplus"},{n:"Spokane Carousels (rounds)"}]},
-{id:"hfc",name:"Harding Family Center",addr:"411 N 15th St",city:"Coeur d\u2019Alene, ID 83814",x:689,y:229,clubs:[{n:"Coeurly Qs"}]},
-{id:"sph",name:"Sandpoint Community Hall",addr:"204 S 1st Ave",city:"Sandpoint, ID",x:755,y:60,off:true,note:"About 80 miles northeast of Spokane.",clubs:[{n:"Hoodoo Valley Hoedowners"}]},
-{id:"twc",name:"Twin City Square &amp; Round Dance Center",addr:"2130 5th Ave",city:"Clarkston, WA 99403",x:380,y:385,off:true,note:"About 100 miles south of Spokane.",clubs:[{n:"Twin City Twirlers",u:"http://www.twincitytwirlers.com/"}]}
+{id:"wdc",name:"Western Dance Center",addr:"1901 N Sullivan Rd",city:"Spokane Valley, WA 99216",x:307,y:233},
+{id:"nsdc",name:"North Spokane Dance Center",addr:"7424 N Freya St",city:"Spokane, WA 99217",x:160,y:160},
+{id:"esg",name:"East Spokane Grange",addr:"1621 N Park Rd",city:"Spokane Valley, WA 99212",x:244,y:243},
+{id:"hfc",name:"Harding Family Center",addr:"411 N 15th St",city:"Coeur d\u2019Alene, ID 83814",x:689,y:229},
+{id:"sph",name:"Sandpoint Community Hall",addr:"204 S 1st Ave",city:"Sandpoint, ID",x:755,y:60,off:true,note:"About 80 miles northeast of Spokane."},
+{id:"twc",name:"Twin City Square &amp; Round Dance Center",addr:"2130 5th Ave",city:"Clarkston, WA 99403",x:380,y:385,off:true,note:"About 100 miles south of Spokane."}
 ];
+var cardEls=document.querySelectorAll("#clubGrid .club");
+halls.forEach(function(h){h.clubs=[];cardEls.forEach(function(c){
+if((" "+(c.getAttribute("data-halls")||"")+" ").indexOf(" "+h.id+" ")<0)return;
+var t=c.getAttribute("data-type")||"",nm=c.querySelector("h3").textContent;
+h.clubs.push({n:nm+(t==="round"?" (rounds)":""),i:c.id});});});
 var pinsG=document.getElementById("mapPins"),pop=document.getElementById("mapPop"),mchips=document.getElementById("mapChips"),msvg=document.getElementById("mapSvg"),mbox=document.getElementById("mapBox");
 if(pinsG&&pop&&mchips&&msvg&&mbox){
 var cur=null;
@@ -515,7 +461,7 @@ pinsG.querySelectorAll(".pin").forEach(function(p){p.classList.toggle("sel",p.ge
 mchips.querySelectorAll(".chip").forEach(function(c){c.setAttribute("aria-pressed",c.getAttribute("data-id")===id?"true":"false");});
 var q=encodeURIComponent((h.name+", "+h.addr+", "+h.city).replace("&amp;","&"));
 pop.setAttribute("aria-label",h.name.replace("&amp;","&"));
-pop.innerHTML='<button type="button" class="popx" aria-label="Close">×</button><div class="popin"><h3>'+h.name+'</h3><p><a class="addrlink" href="https://www.google.com/maps/search/?api=1&amp;query='+q+'" target="_blank" rel="noopener">'+h.addr+'<br>'+h.city+'</a></p>'+(h.note?'<p>'+h.note+'</p>':'')+'<p><a href="https://www.google.com/maps/search/?api=1&amp;query='+q+'" target="_blank" rel="noopener">Get directions</a></p><p><a href="find-a-dance.html" target="_blank" rel="noopener" class="findlink">Find a dance</a></p></div>';
+pop.innerHTML='<button type="button" class="popx" aria-label="Close">×</button><div class="popin"><h3>'+h.name+'</h3><p><a class="addrlink" href="https://www.google.com/maps/search/?api=1&amp;query='+q+'" target="_blank" rel="noopener">'+h.addr+'<br>'+h.city+'</a></p>'+(h.note?'<p>'+h.note+'</p>':'')+(h.clubs.length?'<p>Clubs: '+h.clubs.map(function(c){return '<a href="#'+c.i.replace(/[^a-z0-9-]/g,"")+'">'+c.n.replace(/&/g,"&amp;").replace(/</g,"&lt;")+'</a>';}).join(", ")+'</p>':'')+'<p><a href="https://www.google.com/maps/search/?api=1&amp;query='+q+'" target="_blank" rel="noopener">Get directions</a></p><p><a href="find-a-dance.html" target="_blank" rel="noopener" class="findlink">Find a dance</a></p></div>';
 pop.hidden=false;
 // keep the close button outside the scrolling area
 var x=pop.querySelector(".popx"),inner=pop.querySelector(".popin");pop.insertBefore(inner,x);pop.appendChild(x);
@@ -551,5 +497,6 @@ document.addEventListener("keydown",function(e){if(e.key==="Escape"&&n.classList
 window.addEventListener("resize",function(){if(window.innerWidth>760)set(false);});
 })();
 </script>
+<script src="clubs-foot.js" defer></script>
 </body>
 </html>
