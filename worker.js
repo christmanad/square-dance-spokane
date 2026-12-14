@@ -53,11 +53,31 @@ async function sameText(a, b) {
   return diff === 0;
 }
 
+/* Who may use the admin page. ADMIN_PASSWORD is the main login. Every extra secret named
+   ADMIN_PASSWORD_<NAME> (for example ADMIN_PASSWORD_WEBMASTER) adds one more person. */
+function adminPeople(env) {
+  const list = [];
+  if (env.ADMIN_PASSWORD) list.push({ name: "Main login", pw: String(env.ADMIN_PASSWORD) });
+  Object.keys(env).sort().forEach((k) => {
+    const m = k.match(/^ADMIN_PASSWORD_([A-Za-z0-9_]+)$/);
+    const v = m ? env[k] : "";
+    if (m && typeof v === "string" && v.length >= 8) {
+      list.push({ name: m[1].toLowerCase().split("_").filter(Boolean).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" "), pw: v });
+    }
+  });
+  return list;
+}
+const WHO = new WeakMap(); /* remembers who logged in for this request */
+function whoIs(request) { return WHO.get(request) || ""; }
+
 /* returns null when the password is right, or a Response to send back */
 async function checkAuth(request, env) {
-  if (!env.ADMIN_PASSWORD) return json({ error: "The Council password has not been set up yet." }, 503);
+  const people = adminPeople(env);
+  if (!people.length) return json({ error: "The Council password has not been set up yet." }, 503);
   const given = request.headers.get("x-admin-password") || "";
-  if (await sameText(given, env.ADMIN_PASSWORD)) return null;
+  let found = "";
+  for (const p of people) if (await sameText(given, p.pw)) found = found || p.name;
+  if (found) { WHO.set(request, found); return null; }
   await new Promise((r) => setTimeout(r, 700));
   return json({ error: "That password is not right." }, 401);
 }
@@ -238,13 +258,15 @@ const KINDS = [["square", "Square"], ["round", "Round"], ["line", "Line"], ["clo
 /* The clubs as they were when this feature was built. Used once, to fill an empty table. */
 const SEED = [{"id":"coeurly-qs","name":"Coeurly Qs","kind":"square","style":"Mainstream squares","sched":"1st Saturday","halls":["hfc"],"other":"","site":""},{"id":"wild-rose-ramblers","name":"Wild Rose Ramblers","kind":"square","style":"Square dance","sched":"1st Saturday","halls":["nsdc"],"other":"","site":"https://wildroseramblers.org/"},{"id":"diamond-squares","name":"Diamond Squares","kind":"square","style":"Mainstream squares","sched":"2nd Saturday","halls":["wdc"],"other":"","site":""},{"id":"model-t-squares","name":"Model T Squares","kind":"square","style":"Mainstream squares","sched":"3rd Saturday","halls":["nsdc"],"other":"","site":""},{"id":"star-shooters","name":"Star Shooters","kind":"square","style":"Mainstream squares","sched":"4th Saturday","halls":["wdc"],"other":"","site":""},{"id":"valley-cross-trailers","name":"Valley Cross Trailers","kind":"square","style":"Plus (3rd Fri) and Mainstream (4th Fri)","sched":"Fridays","halls":["wdc"],"other":"","site":""},{"id":"octoplus","name":"Octoplus","kind":"square","style":"Plus Squares DBD Workshop/Dance","sched":"Tuesdays, year-round","halls":["esg"],"other":"","site":""},{"id":"hoodoo-valley-hoedowners","name":"Hoodoo Valley Hoedowners","kind":"square","style":"Mainstream squares","sched":"Dates vary, contact club","halls":["sph"],"other":"","site":""},{"id":"twin-city-twirlers","name":"Twin City Twirlers","kind":"square round","style":"Mainstream squares and rounds","sched":"1st & 3rd Saturdays","halls":["twc"],"other":"","site":"http://www.twincitytwirlers.com/"},{"id":"roundup-workshop","name":"Roundup Workshop","kind":"round","style":"Round dance","sched":"Tuesdays","halls":["wdc"],"other":"","site":""},{"id":"spokane-carousels","name":"Spokane Carousels","kind":"round","style":"Round dance","sched":"First three Thursdays","halls":["esg"],"other":"","site":""},{"id":"wag-arounds","name":"Wag Arounds","kind":"round","style":"Round dance, Phases 2–5","sched":"1st Sunday and 2nd Friday","halls":["wdc"],"other":"","site":""},{"id":"jamm-country-line-dancers","name":"JAMM Country Line Dancers","kind":"line","style":"Western line dancing","sched":"Mon, Tue and Fri","halls":["nsdc","wdc"],"other":"","site":"https://www.jammcountrylinedancing.com/"},{"id":"heart-beats","name":"Heart Beats","kind":"clog","style":"Clogging","sched":"Wednesday mornings","halls":[],"other":"Deer Park, WA","site":""}];
 
-const CLUB_COLS = "id, name, kind, style, sched, halls, other, site, phone, email, note, token, pos, updated";
+const CLUB_COLS = "id, name, kind, style, sched, halls, other, site, phone, email, note, token, pos, updated, by";
 let clubsReady = null;
 async function cdb(env) {
   const D = await db(env);
   if (clubsReady !== env.DB) {
     const had = await D.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'clubs'").first();
-    await D.prepare("CREATE TABLE IF NOT EXISTS clubs (id TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL DEFAULT '', style TEXT NOT NULL DEFAULT '', sched TEXT NOT NULL DEFAULT '', halls TEXT NOT NULL DEFAULT '', other TEXT NOT NULL DEFAULT '', site TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '', email TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', token TEXT NOT NULL, pos INTEGER NOT NULL DEFAULT 0, updated TEXT NOT NULL DEFAULT '')").run();
+    await D.prepare("CREATE TABLE IF NOT EXISTS clubs (id TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL DEFAULT '', style TEXT NOT NULL DEFAULT '', sched TEXT NOT NULL DEFAULT '', halls TEXT NOT NULL DEFAULT '', other TEXT NOT NULL DEFAULT '', site TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '', email TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', token TEXT NOT NULL, pos INTEGER NOT NULL DEFAULT 0, updated TEXT NOT NULL DEFAULT '', by TEXT NOT NULL DEFAULT '')").run();
+    const have = ((await D.prepare("PRAGMA table_info(clubs)").all()).results || []).map((c) => c.name);
+    if (have.indexOf("by") < 0) await D.prepare("ALTER TABLE clubs ADD COLUMN by TEXT NOT NULL DEFAULT ''").run();
     if (!had) {
       for (let i = 0; i < SEED.length; i++) {
         const s = SEED[i];
@@ -268,7 +290,7 @@ function rowToClub(r, withKey) {
     halls: r.halls ? r.halls.split(",").filter(Boolean) : [],
     other: r.other, site: r.site, phone: r.phone, email: r.email, note: r.note,
   };
-  if (withKey) { c.token = r.token; c.updated = r.updated; }
+  if (withKey) { c.token = r.token; c.updated = r.updated; c.by = r.by || ""; }
   return c;
 }
 async function listClubs(env, withKey) {
@@ -417,15 +439,15 @@ function clubInfo(c, withKey) {
   delete c.updated;
   return o;
 }
-async function saveClub(env, id, f, isAdmin) {
+async function saveClub(env, id, f, isAdmin, who) {
   const D = await cdb(env);
   const now = new Date().toISOString();
   if (isAdmin) {
-    await D.prepare("UPDATE clubs SET name = ?, kind = ?, style = ?, sched = ?, halls = ?, other = ?, site = ?, phone = ?, email = ?, note = ?, updated = ? WHERE id = ?")
-      .bind(f.name, f.kind, f.style, f.sched, f.halls.join(","), f.other, f.site, f.phone, f.email, f.note, now, id).run();
+    await D.prepare("UPDATE clubs SET name = ?, kind = ?, style = ?, sched = ?, halls = ?, other = ?, site = ?, phone = ?, email = ?, note = ?, updated = ?, by = ? WHERE id = ?")
+      .bind(f.name, f.kind, f.style, f.sched, f.halls.join(","), f.other, f.site, f.phone, f.email, f.note, now, who || "", id).run();
   } else {
-    await D.prepare("UPDATE clubs SET style = ?, sched = ?, halls = ?, other = ?, site = ?, phone = ?, email = ?, note = ?, updated = ? WHERE id = ?")
-      .bind(f.style, f.sched, f.halls.join(","), f.other, f.site, f.phone, f.email, f.note, now, id).run();
+    await D.prepare("UPDATE clubs SET style = ?, sched = ?, halls = ?, other = ?, site = ?, phone = ?, email = ?, note = ?, updated = ?, by = ? WHERE id = ?")
+      .bind(f.style, f.sched, f.halls.join(","), f.other, f.site, f.phone, f.email, f.note, now, "The club", id).run();
   }
 }
 async function clubRoutes(request, env, path) {
@@ -440,7 +462,7 @@ async function clubRoutes(request, env, path) {
     if (method === "POST") {
       const p = parseClub(await readJson(request), false);
       if (p.error) return json({ error: p.error }, 400);
-      await saveClub(env, c.id, p.f, false);
+      await saveClub(env, c.id, p.f, false, "");
       return json({ ok: true, id: c.id });
     }
   }
@@ -455,8 +477,8 @@ async function clubRoutes(request, env, path) {
       let id = base, n = 2;
       while (await D.prepare("SELECT id FROM clubs WHERE id = ?").bind(id).first()) id = base + "-" + n++;
       const last = await D.prepare("SELECT MAX(pos) AS m FROM clubs").first();
-      await D.prepare("INSERT INTO clubs (id, name, kind, style, sched, halls, other, site, phone, email, note, token, pos, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-        .bind(id, p.f.name, p.f.kind, p.f.style, p.f.sched, p.f.halls.join(","), p.f.other, p.f.site, p.f.phone, p.f.email, p.f.note, newToken(), ((last && last.m) || 0) + 1, new Date().toISOString()).run();
+      await D.prepare("INSERT INTO clubs (id, name, kind, style, sched, halls, other, site, phone, email, note, token, pos, updated, by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+        .bind(id, p.f.name, p.f.kind, p.f.style, p.f.sched, p.f.halls.join(","), p.f.other, p.f.site, p.f.phone, p.f.email, p.f.note, newToken(), ((last && last.m) || 0) + 1, new Date().toISOString(), whoIs(request)).run();
       return json({ ok: true, id });
     }
     const m = path.match(/^\/api\/admin\/clubs\/([a-z0-9-]+)(\/newkey)?$/);
@@ -473,7 +495,7 @@ async function clubRoutes(request, env, path) {
       if (!m[2] && method === "PUT") {
         const p = parseClub(await readJson(request), true);
         if (p.error) return json({ error: p.error }, 400);
-        await saveClub(env, c.id, p.f, true);
+        await saveClub(env, c.id, p.f, true, whoIs(request));
         return json({ ok: true, id: c.id });
       }
       if (!m[2] && method === "DELETE") {
@@ -650,6 +672,10 @@ export default {
     }
     if (path === "/api/submit" && request.method === "POST") return submitFlyer(request, env);
 
+    if (path === "/api/admin/me" && request.method === "GET") {
+      const bad = await checkAuth(request, env); if (bad) return bad;
+      return json({ name: whoIs(request), people: adminPeople(env).map((p) => p.name) }, 200, { "cache-control": "no-store" });
+    }
     if (path === "/api/admin/flyers" && request.method === "GET") {
       const bad = await checkAuth(request, env); if (bad) return bad;
       return json({ live: await listFlyers(env, "live"), pending: await listFlyers(env, "pending") }, 200, { "cache-control": "no-store" });
@@ -742,7 +768,7 @@ a.clubbtn{display:inline-block;font-weight:800;border-radius:999px;padding:14px 
 a.small,a.clubedit{display:inline-block;font-weight:800;border-radius:999px;padding:7px 16px;background:#e8dcff;color:#3a1a8a;font-size:.9rem;text-decoration:none}
 [hidden]{display:none!important}
 </style></head><body>
-<header><h1>Council admin</h1><p>Spokane Area Council. Private page for flyers and club information.</p></header>
+<header><h1>Council admin</h1><p>Spokane Area Council. Private page for flyers and club information.</p><p id="who" hidden></p></header>
 <main>
 <section class="card" id="login">
 <h2>Enter the Council password</h2>
@@ -831,11 +857,14 @@ setPend();
 Array.prototype.forEach.call($("pend").querySelectorAll("img[data-src]"),function(im){blobUrl(im.getAttribute("data-src")).then(function(u){im.src=u;}).catch(function(){});});
 });
 }
+function loadMe(){
+return api("/api/admin/me").then(function(d){$("who").hidden=false;$("who").textContent="Signed in as "+d.name+". People with a login: "+d.people.join(", ")+".";}).catch(function(){});
+}
 function loadClubs(){
 return api("/api/admin/clubs").then(function(list){
 window.__clubs=list;
 $("clubsList").innerHTML=list.length?list.map(function(c){
-return '<div class="item"><div class="t"><b>'+esc(c.name)+'</b><span>'+esc(c.style)+(c.sched?' &middot; '+esc(c.sched):'')+(c.updated?' &middot; changed '+nice(c.updated.slice(0,10)):'')+'</span></div><a class="clubedit" href="/club-edit?id='+encodeURIComponent(c.id)+'">Edit</a><button class="light small" type="button" data-copy="'+esc(c.token)+'">Copy link</button></div>';
+return '<div class="item"><div class="t"><b>'+esc(c.name)+'</b><span>'+esc(c.style)+(c.sched?' &middot; '+esc(c.sched):'')+(c.updated?' &middot; changed '+nice(c.updated.slice(0,10))+(c.by?' by '+esc(c.by):''):'')+'</span></div><a class="clubedit" href="/club-edit?id='+encodeURIComponent(c.id)+'">Edit</a><button class="light small" type="button" data-copy="'+esc(c.token)+'">Copy link</button></div>';
 }).join(""):'<p class="hint">No clubs yet.</p>';
 });
 }
@@ -851,7 +880,7 @@ if(!box.hidden){box.value=(window.__clubs||[]).map(function(c){return c.name+"\\
 });
 function unlock(){
 $("loginMsg").hidden=true;
-load().then(loadClubs).catch(function(e){sessionStorage.removeItem("fpw");$("login").hidden=false;$("app").hidden=true;show($("loginMsg"),e.message,"err");});
+load().then(loadClubs).then(loadMe).catch(function(e){sessionStorage.removeItem("fpw");$("login").hidden=false;$("app").hidden=true;show($("loginMsg"),e.message,"err");});
 }
 $("go").addEventListener("click",function(){pw=$("pw").value;sessionStorage.setItem("fpw",pw);unlock();});
 $("showpw").addEventListener("click",function(){var h=$("pw").type==="password";$("pw").type=h?"text":"password";this.textContent=h?"Hide":"Show";this.setAttribute("aria-pressed",h?"true":"false");});
