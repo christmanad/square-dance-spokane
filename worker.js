@@ -528,6 +528,183 @@ async function learnPage(request, env) {
   return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache" } });
 }
 
+/* ---- Calendar page: a read-only copy of the Western Dance Association calendar ----
+   The WDA keeps its own calendar (its own site, passcode and events). This site only READS it
+   through its public /api/data address, never writes to it, and keeps the last good copy in case it is down. */
+const WDA_FALLBACK = "https://wda-calendar.adam-christman91.workers.dev";
+const WDA_TYPES = {
+  sqround: ["Square & Round Dance", "#f07c00"], dance: ["Square dance", "#e02424"], round: ["Round dance", "#f2b705"],
+  line: ["Line dance", "#1f8fd6"], lesson: ["Lessons / class", "#2e9e4a"], special: ["Special dance / festival", "#7b2cbf"],
+  meeting: ["Meeting", "#8a8a8a"], other: ["Other", "#1aa39a"],
+};
+const p2 = (n) => String(n).padStart(2, "0");
+const wIso = (y, m, d) => y + "-" + p2(m + 1) + "-" + p2(d);
+const wDim = (y, m) => new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+function wParse(s) {
+  const mm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || ""));
+  return mm ? Date.UTC(+mm[1], +mm[2] - 1, +mm[3]) : NaN;
+}
+function wToday() { return new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }); }
+function wClean(v, n) { return String(v == null ? "" : v).replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, n); }
+function wTime(v) { const t = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(String(v || "")); return t ? p2(+t[1]) + ":" + t[2] : ""; }
+
+/* Which days of month m (0-11) of year y does this event fall on? Same rules as the WDA calendar page. */
+function wdaDays(ev, y, m) {
+  const s = wParse(ev.date), u = ev.until ? wParse(ev.until) : null, out = [], n = wDim(y, m);
+  if (isNaN(s)) return out;
+  const sDay = new Date(s).getUTCDate(), sWd = new Date(s).getUTCDay();
+  for (let d = 1; d <= n; d++) {
+    const t = Date.UTC(y, m, d);
+    if (t < s || (u !== null && !isNaN(u) && t > u)) continue;
+    if (ev.skip && ev.skip.includes(wIso(y, m, d))) continue;
+    const r = ev.repeat || "none", same = new Date(t).getUTCDay() === sWd;
+    let ok = false;
+    if (r === "none") ok = t === s;
+    else if (r === "weekly") ok = same;
+    else if (r === "everyn") ok = Math.round((t - s) / 864e5) % Math.max(1, ev.every || 1) === 0;
+    else if (r === "biweekly") ok = same && Math.round((t - s) / 864e5) % 14 === 0;
+    else if (r === "nth") ok = same && Math.ceil(d / 7) === Math.ceil(sDay / 7);
+    else if (r === "last") ok = same && d + 7 > n;
+    else if (r === "monthday") ok = d === sDay;
+    if (ok) out.push(d);
+  }
+  return out;
+}
+function wNth(y, m, wd, n) { const f = new Date(Date.UTC(y, m, 1)).getUTCDay(); return 1 + ((wd - f + 7) % 7) + (n - 1) * 7; }
+function wLast(y, m, wd) { const n = wDim(y, m), l = new Date(Date.UTC(y, m, n)).getUTCDay(); return n - ((l - wd + 7) % 7); }
+function wEaster(y) {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3),
+    h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451),
+    mo = Math.floor((h + l - 7 * m + 114) / 31), da = ((h + l - 7 * m + 114) % 31) + 1;
+  return [mo - 1, da];
+}
+function wHolidays(y) {
+  const H = {}, add = (m, d, n) => { const k = wIso(y, m, d); H[k] = H[k] ? H[k] + " · " + n : n; };
+  add(0, 1, "New Year's Day"); add(0, wNth(y, 0, 1, 3), "Martin Luther King Jr. Day"); add(1, 14, "Valentine's Day"); add(1, wNth(y, 1, 1, 3), "Presidents' Day");
+  add(2, 17, "St. Patrick's Day"); const [em, ed] = wEaster(y); add(em, ed, "Easter"); add(4, wNth(y, 4, 0, 2), "Mother's Day"); add(4, wLast(y, 4, 1), "Memorial Day");
+  add(5, wNth(y, 5, 0, 3), "Father's Day"); add(5, 19, "Juneteenth"); add(6, 4, "Independence Day"); add(8, wNth(y, 8, 1, 1), "Labor Day");
+  add(9, 31, "Halloween"); add(10, 11, "Veterans Day"); add(10, wNth(y, 10, 4, 4), "Thanksgiving"); add(11, 24, "Christmas Eve"); add(11, 25, "Christmas Day"); add(11, 31, "New Year's Eve");
+  return H;
+}
+/* keep only what the page needs, trimmed and tidy */
+function wdaSlim(j) {
+  const d = j && j.data;
+  if (!d || !Array.isArray(d.events)) throw new Error("unexpected calendar data");
+  const events = d.events.slice(0, 1500).map((e) => ({
+    id: wClean(e.id, 40), title: wClean(e.title, 160), date: wClean(e.date, 10), until: wClean(e.until, 10),
+    repeat: ["none", "everyn", "weekly", "biweekly", "nth", "last", "monthday"].includes(e.repeat) ? e.repeat : "none",
+    every: Math.max(1, Math.min(365, parseInt(e.every) || 1)),
+    skip: Array.isArray(e.skip) ? e.skip.slice(0, 400).map((x) => wClean(x, 10)) : [],
+    type: WDA_TYPES[e.type] ? e.type : "other", start: wTime(e.start), end: wTime(e.end),
+    caller: wClean(e.caller, 80), cuer: wClean(e.cuer, 80), place: wClean(e.place, 160), notes: wClean(e.notes, 600),
+  })).filter((e) => e.title && !isNaN(wParse(e.date)));
+  return { title: wClean(d.title, 120) || "Western Dance Association Event Calendar", monday: !!d.monday, holidays: d.holidays !== false, events, saved: j.saved || "" };
+}
+async function getWda(env) {
+  const base = String(env.WDA_URL || WDA_FALLBACK).replace(/\/+$/, "");
+  try {
+    const r = await fetch(base + "/api/data", { headers: { accept: "application/json" }, cf: { cacheTtl: 120, cacheEverything: true } });
+    if (!r.ok) throw new Error("status " + r.status);
+    const slim = wdaSlim(await r.json());
+    try {
+      const prev = await env.FLYERS.get("wda:last");
+      const now = JSON.stringify(slim);
+      if (prev !== now) await env.FLYERS.put("wda:last", now);
+    } catch (e) { /* the saved copy is only a safety net */ }
+    return slim;
+  } catch (e) {
+    console.error("WDA calendar: using the last saved copy. " + e.message);
+    const raw = await env.FLYERS.get("wda:last");
+    const s = raw ? JSON.parse(raw) : null;
+    if (s && Array.isArray(s.events)) { s.stale = true; return s; }
+    throw e;
+  }
+}
+/* every occurrence between two ISO dates (inclusive), sorted */
+function wdaRange(data, from, to) {
+  const a = wParse(from), b = wParse(to), out = [];
+  let y = new Date(a).getUTCFullYear(), m = new Date(a).getUTCMonth();
+  const ey = new Date(b).getUTCFullYear(), em = new Date(b).getUTCMonth();
+  for (; y < ey || (y === ey && m <= em); m++) {
+    if (m > 11) { m = 0; y++; }
+    for (const e of data.events) for (const d of wdaDays(e, y, m)) {
+      const date = wIso(y, m, d);
+      if (date >= from && date <= to) out.push({ date, id: e.id, title: e.title, type: e.type, start: e.start, end: e.end, caller: e.caller, cuer: e.cuer, place: e.place, notes: e.notes });
+    }
+  }
+  return out.sort((x, y2) => x.date.localeCompare(y2.date) || (x.start || "99").localeCompare(y2.start || "99") || x.title.localeCompare(y2.title));
+}
+function wFmt(t) { if (!t) return ""; let [h, m] = t.split(":").map(Number); const ap = h >= 12 ? "pm" : "am"; h = h % 12 || 12; return m ? h + ":" + p2(m) + ap : h + ap; }
+function wSpan(e) { return e.start ? wFmt(e.start) + (e.end ? "–" + wFmt(e.end) : "") : ""; }
+const W_MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], W_DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+function wLabel(date) { const t = wParse(date), d = new Date(t); return W_DOW[d.getUTCDay()] + ", " + W_MON[d.getUTCMonth()] + " " + d.getUTCDate(); }
+
+async function calendarApi(request, env, url) {
+  const data = await getWda(env);
+  const today = wToday();
+  let mo = /^(\d{4})-(\d{2})$/.exec(url.searchParams.get("month") || "") || /^(\d{4})-(\d{2})/.exec(today);
+  let y = +mo[1], m = +mo[2] - 1;
+  const ty = +today.slice(0, 4);
+  if (m < 0 || m > 11 || y < ty - 2 || y > ty + 3) return json({ error: "That month is out of range." }, 400);
+  const events = wdaRange(data, wIso(y, m, 1), wIso(y, m, wDim(y, m)));
+  const hol = data.holidays ? wHolidays(y) : {};
+  const holidays = {};
+  for (const k in hol) if (k.slice(0, 7) === y + "-" + p2(m + 1)) holidays[k] = hol[k];
+  return json({ title: data.title, month: y + "-" + p2(m + 1), today, monday: data.monday, stale: !!data.stale, events, holidays,
+    types: Object.fromEntries(Object.entries(WDA_TYPES).map(([k, v]) => [k, { name: v[0], color: v[1] }])) }, 200, { "cache-control": "public, max-age=60" });
+}
+function icsEsc(s) { return String(s || "").replace(/\\/g, "\\\\").replace(/;/g, "\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n"); }
+function icsFold(line) {
+  const out = []; let cur = "";
+  for (const ch of line) { if ((cur + ch).length > 70) { out.push(cur); cur = " " + ch; } else cur += ch; }
+  out.push(cur); return out.join("\r\n");
+}
+async function calendarIcs(request, env) {
+  const data = await getWda(env), today = wToday();
+  const t0 = wParse(today), from = new Date(t0 - 31 * 864e5).toISOString().slice(0, 10), to = new Date(t0 + 366 * 864e5).toISOString().slice(0, 10);
+  const host = new URL(request.url).host, stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
+  const L = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Spokane Area Square and Round Dance Council//WDA Calendar//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
+    "X-WR-CALNAME:" + icsEsc(data.title), "X-WR-TIMEZONE:America/Los_Angeles", "REFRESH-INTERVAL;VALUE=DURATION:PT6H", "X-PUBLISHED-TTL:PT6H",
+    "BEGIN:VTIMEZONE", "TZID:America/Los_Angeles",
+    "BEGIN:DAYLIGHT", "TZOFFSETFROM:-0800", "TZOFFSETTO:-0700", "TZNAME:PDT", "DTSTART:19700308T020000", "RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU", "END:DAYLIGHT",
+    "BEGIN:STANDARD", "TZOFFSETFROM:-0700", "TZOFFSETTO:-0800", "TZNAME:PST", "DTSTART:19701101T020000", "RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU", "END:STANDARD", "END:VTIMEZONE"];
+  for (const e of wdaRange(data, from, to)) {
+    const d8 = e.date.replace(/-/g, "");
+    L.push("BEGIN:VEVENT", "UID:" + (e.id || "e") + "-" + d8 + "@" + host, "DTSTAMP:" + stamp, "SUMMARY:" + icsEsc(e.title));
+    if (e.start) {
+      L.push("DTSTART;TZID=America/Los_Angeles:" + d8 + "T" + e.start.replace(":", "") + "00");
+      let endDate = d8, endT = e.end;
+      if (!endT) { const [h, mi] = e.start.split(":").map(Number); endT = p2(Math.min(23, h + 2)) + ":" + p2(mi); if (h + 2 > 23) endT = "23:59"; }
+      if (endT <= e.start) endDate = new Date(wParse(e.date) + 864e5).toISOString().slice(0, 10).replace(/-/g, "");
+      L.push("DTEND;TZID=America/Los_Angeles:" + endDate + "T" + endT.replace(":", "") + "00");
+    } else {
+      L.push("DTSTART;VALUE=DATE:" + d8, "DTEND;VALUE=DATE:" + new Date(wParse(e.date) + 864e5).toISOString().slice(0, 10).replace(/-/g, ""));
+    }
+    if (e.place) L.push("LOCATION:" + icsEsc(e.place));
+    const desc = [WDA_TYPES[e.type][0], e.caller && "Caller: " + e.caller, e.cuer && "Cuer: " + e.cuer, e.notes].filter(Boolean).join("\n");
+    L.push("DESCRIPTION:" + icsEsc(desc), "CATEGORIES:" + icsEsc(WDA_TYPES[e.type][0]), "END:VEVENT");
+  }
+  L.push("END:VCALENDAR");
+  return new Response(L.map(icsFold).join("\r\n") + "\r\n", { headers: { "content-type": "text/calendar; charset=utf-8", "cache-control": "public, max-age=900", "content-disposition": 'inline; filename="dance-calendar.ics"' } });
+}
+function renderUpcoming(data, today) {
+  const t0 = wParse(today), to = new Date(t0 + 60 * 864e5).toISOString().slice(0, 10);
+  const list = wdaRange(data, today, to).slice(0, 40);
+  if (!list.length) return '\n<li>No events are listed right now. Please check back soon.</li>\n';
+  return "\n" + list.map((e) => {
+    const det = [e.caller && "Caller: " + e.caller, e.cuer && "Cuer: " + e.cuer, e.place].filter(Boolean).map(hesc).join(" · ");
+    return '<li><b>' + hesc(wLabel(e.date)) + "</b>" + (e.start ? " · " + hesc(wSpan(e)) : "") + " — " + hesc(e.title) + (det ? '<br><span class="cdet">' + det + "</span>" : "") + "</li>\n";
+  }).join("");
+}
+async function calendarPage(request, env) {
+  const asset = await getAsset(request, env, "/calendar");
+  if (!asset.ok) return asset;
+  let html = await asset.text();
+  try { const d = await getWda(env); html = html.replace(/(<!--UPCOMING-START-->)[\s\S]*?(<!--UPCOMING-END-->)/, (m, a, b) => a + renderUpcoming(d, wToday()) + b); }
+  catch (e) { console.error("Calendar page: showing the saved copy. " + e.message); }
+  return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache" } });
+}
+
 /* ---- logins for clubs: one designated person per club, signing in with an email and password ---- */
 function unurl(v) { try { return decodeURIComponent(v || ""); } catch (e) { return String(v || ""); } }
 function tempPw() {
@@ -1150,6 +1327,13 @@ export default {
     }
     if ((path === "/clubs" || path === "/clubs.html") && (request.method === "GET" || request.method === "HEAD")) return clubsPage(request, env);
     if ((path === "/learn" || path === "/learn.html") && (request.method === "GET" || request.method === "HEAD")) return learnPage(request, env);
+    if ((path === "/calendar" || path === "/calendar.html") && (request.method === "GET" || request.method === "HEAD")) return calendarPage(request, env);
+    if (path === "/api/calendar" && request.method === "GET") {
+      try { return await calendarApi(request, env, url); } catch (e) { return json({ error: "The calendar is not available right now." }, 503, { "cache-control": "no-store" }); }
+    }
+    if (path === "/calendar.ics" && request.method === "GET") {
+      try { return await calendarIcs(request, env); } catch (e) { return new Response("The calendar is not available right now.", { status: 503 }); }
+    }
 
     if (path === "/api/flyers" && request.method === "GET") {
       return json(await listFlyers(env), 200, { "cache-control": "no-store" });
