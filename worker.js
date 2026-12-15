@@ -432,7 +432,7 @@ function renderClubs(clubs) {
     if (c.phone) ci.push('<span class="ci"><span class="lbl">Phone</span><span class="val"><a href="tel:' + hesc(telHref(c.phone)) + '">' + hesc(c.phone) + "</a></span></span>");
     if (c.email) ci.push('<span class="ci"><span class="lbl">Email</span><span class="val"><a href="mailto:' + hesc(c.email) + '">' + hesc(c.email) + "</a></span></span>");
     cards += '<li class="club" id="club-' + hesc(c.id) + '" data-type="' + hesc(c.kind) + '" data-halls="' + hesc(hs.join(" ")) + '"' + (c.site ? ' data-site="' + hesc(c.site) + '"' : "") + ">\n" +
-      "<h3>" + hesc(c.name) + "</h3>\n" +
+      "<h3>" + (c.site ? '<a class="cname" href="' + hesc(c.site) + '" target="_blank" rel="noopener">' + hesc(c.name) + '<span class="sr"> (website, opens in a new tab)</span></a>' : hesc(c.name)) + "</h3>\n" +
       '<p class="what">' + hesc(c.style) + (c.sched ? ' <span class="when">&middot; ' + hesc(c.sched) + "</span>" : "") + "</p>\n" +
       (where ? '<p class="where"><span class="lbl">Where</span><span class="val">' + where + "</span></p>\n" : "") +
       (c.note ? '<p class="cnote">' + hesc(c.note) + "</p>\n" : "") +
@@ -443,7 +443,7 @@ function renderClubs(clubs) {
   HALLS.forEach((h) => {
     const here = clubs.filter((c) => c.halls.indexOf(h.id) > -1);
     halls += "<li><h3>" + dirLink(hallQuery(h), h.name, "", "Get directions to " + h.name) + '</h3><p class="addr">' + dirLink(hallQuery(h), h.street + ", " + h.city, "addrlink") + "</p>" +
-      (here.length ? '<p class="hclubs"><span class="lbl">Clubs</span> ' + here.map((c) => '<a href="#club-' + hesc(c.id) + '">' + hesc(c.name) + "</a>").join(" &middot; ") + "</p>" : "") + "</li>\n";
+      (here.length ? '<p class="hclubs"><span class="lbl">Clubs</span> ' + here.map((c) => c.site ? '<a href="' + hesc(c.site) + '" target="_blank" rel="noopener">' + hesc(c.name) + '<span class="sr"> (website, opens in a new tab)</span></a>' : '<a href="#club-' + hesc(c.id) + '">' + hesc(c.name) + "</a>").join(" &middot; ") + "</p>" : "") + "</li>\n";
   });
   return { cards: "\n" + cards, halls: "\n" + halls, count: clubs.length };
 }
