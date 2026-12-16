@@ -117,7 +117,7 @@ async function checkAuth(request, env) {
 }
 
 const COLS = "id, title, type, date, end, last, place, ct, prev, status, sname, semail, note, created, club, slot";
-/* the special-event cards on the Events page that a flyer can be shown under (the ids are used in events.html) */
+/* the special-event cards on the Special Events page that a flyer can be shown under (the ids are used in events.html) */
 const SLOTS = [["fifth", "Fifth Saturday Dance"], ["festival", "Summer Festival & Salmon BBQ"]];
 const validSlot = (v) => (SLOTS.some((s) => s[0] === String(v || "")) ? String(v) : "");
 let tableReady = null; /* remembers which database was already prepared */
@@ -183,7 +183,7 @@ async function saveFlyer(form, env, status, clubId) {
   if (!file || typeof file === "string" || !file.size) return json({ error: "Please choose a flyer picture or PDF." }, 400);
   if (!FILE_TYPES[file.type]) return json({ error: "The flyer must be a picture (JPG, PNG) or a PDF." }, 400);
   if (file.size > MAX_BYTES) return json({ error: "That file is over 5 MB. Try a smaller picture." }, 400);
-  const slot = status === "live" && !clubId ? validSlot(form.get("slot")) : ""; /* only the webmaster can put a flyer on the Events page */
+  const slot = status === "live" && !clubId ? validSlot(form.get("slot")) : ""; /* only the webmaster can put a flyer on the Special Events page */
   let sname = "", semail = "", note = "";
   if (status === "pending") {
     sname = String(form.get("name") || "").trim().slice(0, 80);
@@ -1559,7 +1559,7 @@ nav.tabs .badge{margin-left:2px;padding:0 7px}
 <input id="end" type="date">
 <label for="where">Where <small>(optional)</small></label>
 <input id="where" maxlength="100" placeholder="Western Dance Center">
-<label for="slot">Also show on the Events page <small>(optional)</small></label>
+<label for="slot">Also show on the Special Events page <small>(optional)</small></label>
 <select id="slot"><option value="">No, only on the Flyers page</option>${SLOTS.map((s) => '<option value="' + s[0] + '">Under: ' + s[1].replace(/&/g, "&amp;") + "</option>").join("")}</select>
 <label for="file">Flyer picture or PDF</label>
 <input id="file" type="file" accept="image/*,application/pdf" required>
@@ -1590,7 +1590,7 @@ nav.tabs .badge{margin-left:2px;padding:0 7px}
 <input id="edWhere" maxlength="100">
 <label for="edClub">Hosted by club <small>(optional)</small></label>
 <select id="edClub"><option value="">No club</option></select>
-<label for="edSlot">Also show on the Events page <small>(optional)</small></label>
+<label for="edSlot">Also show on the Special Events page <small>(optional)</small></label>
 <select id="edSlot"><option value="">No, only on the Flyers page</option>${SLOTS.map((s) => '<option value="' + s[0] + '">Under: ' + s[1].replace(/&/g, "&amp;") + "</option>").join("")}</select>
 <label for="edFile">Replace the picture or PDF <small>(only if you want to swap it; otherwise leave empty)</small></label>
 <input id="edFile" type="file" accept="image/*,application/pdf">
