@@ -172,7 +172,13 @@ footer.foot{padding:44px 0 30px}
 .fempty p{color:var(--muted);margin:0}
 .lb{position:fixed;inset:0;z-index:1000;background:rgba(20,10,40,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:20px}
 .lb[hidden]{display:none}
-.lb img{max-width:min(94vw,900px);max-height:78vh;border-radius:10px;background:#fff;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.lb img{max-width:96vw;max-height:calc(100vh - 140px);width:auto;height:auto;border-radius:6px;background:#fff;box-shadow:0 20px 60px rgba(0,0,0,.5);cursor:zoom-in}
+.lb .lbhint{margin:0;color:#e6d8ff;font-size:.95rem;text-align:center}
+.lb.zoomed{overflow:auto;align-items:flex-start;justify-content:flex-start;padding:64px 12px 96px}
+.lb.zoomed img{max-width:none;max-height:none;cursor:zoom-out;flex:none}
+.lb.zoomed .lbhint{display:none}
+.lb.zoomed .lbbtns{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);background:rgba(20,10,40,.9);padding:8px 12px;border-radius:12px;z-index:2}
+.lb.zoomed .lbx{position:fixed}
 .lbbtns{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
 .lb .btn{background:#fff;color:#4a1fb0;margin:0}
 .lb .btn.light{background:transparent;color:#fff;border:2px solid #fff}
@@ -249,7 +255,8 @@ footer.foot{padding:44px 0 30px}
 </div></section>
 <div class="lb" id="lb" hidden role="dialog" aria-modal="true" aria-label="Flyer">
 <button type="button" class="lbx" id="lbX" aria-label="Close">&times;</button>
-<img id="lbImg" alt="">
+<img id="lbImg" alt="" title="Tap to zoom in">
+<p class="lbhint" id="lbHint">Tap the picture to zoom in and read the small print.</p>
 <div class="lbbtns"><a class="btn" id="lbDl" href="#" download>Download flyer</a><a class="btn light" id="lbOpen" href="#" target="_blank" rel="noopener">Open full size</a></div>
 </div>
 </main>
@@ -326,8 +333,9 @@ show("All");
 }
 fetch("/api/flyers").then(function(r){if(!r.ok)throw 0;return r.json();}).then(start).catch(function(){empty.hidden=false;});
 grid.addEventListener("click",function(e){var b=e.target.closest(".fthumb[data-file]");if(!b)return;
-lastFocus=b;lbImg.src=b.getAttribute("data-file");lbImg.alt="Flyer for "+b.getAttribute("data-title");lbOpen.href=b.getAttribute("data-open");lbOpen.textContent=b.getAttribute("data-pdf")?"Open PDF":"Open full size";document.getElementById("lbDl").href=b.getAttribute("data-dl");lb.hidden=false;document.getElementById("lbX").focus();});
-function closeLb(){lb.hidden=true;lbImg.removeAttribute("src");if(lastFocus)lastFocus.focus();}
+lastFocus=b;lb.classList.remove("zoomed");lbImg.src=b.getAttribute("data-file");lbImg.alt="Flyer for "+b.getAttribute("data-title");lbOpen.href=b.getAttribute("data-open");lbOpen.textContent=b.getAttribute("data-pdf")?"Open PDF":"Open full size";document.getElementById("lbDl").href=b.getAttribute("data-dl");lb.hidden=false;document.getElementById("lbX").focus();});
+function closeLb(){lb.hidden=true;lb.classList.remove("zoomed");lbImg.title="Tap to zoom in";lbImg.removeAttribute("src");if(lastFocus)lastFocus.focus();}
+lbImg.addEventListener("click",function(){var z=lb.classList.toggle("zoomed");lbImg.title=z?"Tap to zoom out":"Tap to zoom in";if(z){lb.scrollTop=0;lb.scrollLeft=Math.max(0,(lbImg.offsetWidth-lb.clientWidth)/2);}});
 document.getElementById("lbX").addEventListener("click",closeLb);
 lb.addEventListener("click",function(e){if(e.target===lb)closeLb();});
 document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!lb.hidden)closeLb();});
@@ -356,24 +364,24 @@ return fetch(PDFJS+"pdf.worker.min.mjs").then(function(r){if(!r.ok)throw new Err
 lib.GlobalWorkerOptions.workerSrc=URL.createObjectURL(new Blob([code],{type:"text/javascript"}));
 return file.arrayBuffer();
 }).then(function(buf){return lib.getDocument({data:buf}).promise;}).then(function(doc){return doc.getPage(1);}).then(function(page){
-var v1=page.getViewport({scale:1}),sc=Math.min(3,1600/Math.max(v1.width,v1.height)),vp=page.getViewport({scale:sc});
+var v1=page.getViewport({scale:1}),sc=Math.min(4,2400/Math.max(v1.width,v1.height)),vp=page.getViewport({scale:sc});
 var c=document.createElement("canvas");c.width=Math.round(vp.width);c.height=Math.round(vp.height);
 var x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);
 return page.render({canvasContext:x,viewport:vp}).promise.then(function(){
-return new Promise(function(res,rej){c.toBlob(function(b){b?res(new File([b],"flyer.jpg",{type:"image/jpeg"})):rej(new Error("blob"));},"image/jpeg",0.88);});
+return new Promise(function(res,rej){var q=0.9;(function go(){c.toBlob(function(b){if(!b){rej(new Error("blob"));return;}if(b.size>2800000&&q>0.6){q-=0.1;go();return;}res(new File([b],"flyer.jpg",{type:"image/jpeg"}));},"image/jpeg",q);})();});
 });
 });
 });
 }
 function shrink(file){
 return new Promise(function(res){
-if(!/^image\/(jpeg|png|webp)$/.test(file.type)||(file.size<1400000)){res(file);return;}
+if(!/^image\/(jpeg|png|webp)$/.test(file.type)||(file.size<2500000)){res(file);return;}
 var img=new Image(),u=URL.createObjectURL(file);
 img.onload=function(){
-var max=1800,sc=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement("canvas");
+var max=2600,sc=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement("canvas");
 c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);
 var x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);
-c.toBlob(function(b){URL.revokeObjectURL(u);res(b&&b.size<file.size?new File([b],"flyer.jpg",{type:"image/jpeg"}):file);},"image/jpeg",0.86);
+var fin=function(b){URL.revokeObjectURL(u);res(b&&b.size<file.size?new File([b],"flyer.jpg",{type:"image/jpeg"}):file);};c.toBlob(function(b){if(b&&b.size>4700000)c.toBlob(fin,"image/jpeg",0.78);else fin(b);},"image/jpeg",0.9);
 };
 img.onerror=function(){URL.revokeObjectURL(u);res(file);};
 img.src=u;
