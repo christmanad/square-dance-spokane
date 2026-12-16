@@ -14,6 +14,9 @@
   "d1_databases": [
     { "binding": "DB", "database_name": "spokane-flyers-db", "database_id": "1a52eb45-ebf1-44e0-aa4b-b6358bc549b9" }
   ],
+  "services": [
+    { "binding": "WDA", "service": "wda-calendar" }
+  ],
   "triggers": {
     "crons": ["0 3 * * *", "0 4 * * *"]
   },

@@ -655,8 +655,8 @@ function wHolidays(y) {
 }
 /* keep only what the page needs, trimmed and tidy */
 function wdaSlim(j) {
-  const d = j && j.data;
-  if (!d || !Array.isArray(d.events)) throw new Error("unexpected calendar data");
+  const d = j && (j.data || (Array.isArray(j.events) ? j : null));
+  if (!d || !Array.isArray(d.events)) throw new Error("the calendar sent data in a shape this page does not know");
   const events = d.events.slice(0, 1500).map((e) => ({
     id: wClean(e.id, 40), title: wClean(e.title, 160), date: wClean(e.date, 10), until: wClean(e.until, 10),
     repeat: ["none", "everyn", "weekly", "biweekly", "nth", "last", "monthday"].includes(e.repeat) ? e.repeat : "none",
@@ -667,12 +667,19 @@ function wdaSlim(j) {
   })).filter((e) => e.title && !isNaN(wParse(e.date)));
   return { title: wClean(d.title, 120) || "Western Dance Association Event Calendar", monday: !!d.monday, holidays: d.holidays !== false, events, saved: j.saved || "" };
 }
+let wdaMem = null;
 async function getWda(env) {
   const base = String(env.WDA_URL || WDA_FALLBACK).replace(/\/+$/, "");
+  if (wdaMem && Date.now() - wdaMem.t < 60000) return wdaMem.v; /* one look every minute is plenty */
   try {
-    const r = await fetch(base + "/api/data", { headers: { accept: "application/json" }, cf: { cacheTtl: 120, cacheEverything: true } });
-    if (!r.ok) throw new Error("status " + r.status);
+    /* Cloudflare does not let one Worker call another on workers.dev over the internet, so the calendar is
+       read through a "service binding" (set in wrangler.jsonc). The public address is only a backup way. */
+    const r = env.WDA && env.WDA.fetch
+      ? await env.WDA.fetch(new Request(base + "/api/data", { headers: { accept: "application/json" } }))
+      : await fetch(base + "/api/data", { headers: { accept: "application/json" }, cf: { cacheTtl: 120, cacheEverything: true } });
+    if (!r.ok) throw new Error("the calendar answered with status " + r.status);
     const slim = wdaSlim(await r.json());
+    wdaMem = { t: Date.now(), v: slim };
     try {
       const prev = await env.FLYERS.get("wda:last");
       const now = JSON.stringify(slim);
@@ -1402,7 +1409,7 @@ export default {
     if ((path === "/learn" || path === "/learn.html") && (request.method === "GET" || request.method === "HEAD")) return learnPage(request, env);
     if ((path === "/calendar" || path === "/calendar.html") && (request.method === "GET" || request.method === "HEAD")) return calendarPage(request, env);
     if (path === "/api/calendar" && request.method === "GET") {
-      try { return await calendarApi(request, env, url); } catch (e) { return json({ error: "The calendar is not available right now." }, 503, { "cache-control": "no-store" }); }
+      try { return await calendarApi(request, env, url); } catch (e) { return json({ error: "The calendar is not available right now.", detail: String(e && e.message || e).slice(0, 200) }, 503, { "cache-control": "no-store" }); }
     }
     if (path === "/calendar.ics" && request.method === "GET") {
       try { return await calendarIcs(request, env); } catch (e) { return new Response("The calendar is not available right now.", { status: 503 }); }
