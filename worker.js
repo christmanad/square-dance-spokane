@@ -149,6 +149,7 @@ async function listFlyers(env, status, clubId) {
       preview: m.prev ? "/api/flyers/" + m.id + "/preview" : "",
       download: "/api/flyers/" + m.id + "/file?download=1",
       club: m.club ? names[m.club] || "" : "",
+      clubId: m.club || "",
     };
     if (status === "pending") { o.name = m.sname; o.email = m.semail; o.note = m.note; o.sent = m.created; }
     return o;
@@ -201,6 +202,55 @@ async function saveFlyer(form, env, status, clubId) {
     return json({ error: "Could not save the flyer. Please try again." }, 500);
   }
   return json({ ok: true, id });
+}
+
+/* admin: change the details of a flyer that is already posted (or waiting), without deleting it */
+async function updateFlyer(request, env, id) {
+  let form;
+  try { form = await request.formData(); } catch (e) { return json({ error: "Could not read the form." }, 400); }
+  const D = await db(env);
+  const old = await D.prepare("SELECT " + COLS + " FROM flyers WHERE id = ?").bind(id).first();
+  if (!old) return json({ error: "That flyer is no longer on the website. It may have been taken down or finished." }, 404);
+  const title = String(form.get("title") || "").trim().slice(0, 80);
+  const type = String(form.get("type") || "");
+  const date = String(form.get("date") || "");
+  const end = String(form.get("end") || "");
+  const where = String(form.get("where") || "").trim().slice(0, 100);
+  const file = form.get("file");
+  const preview = form.get("preview");
+  if (!title) return json({ error: "Please type a title." }, 400);
+  if (TYPES.indexOf(type) < 0) return json({ error: "Please choose a type." }, 400);
+  if (!validDate(date)) return json({ error: "Please choose the event date." }, 400);
+  if (end && (!validDate(end) || end < date)) return json({ error: "The last day cannot be before the event date." }, 400);
+  const last = end || date;
+  if (last < todayPacific()) return json({ error: "That date has already passed, so the flyer would disappear right away." }, 400);
+  let club = old.club || "";
+  if (form.has("club")) {
+    club = String(form.get("club") || "");
+    if (club && !(await clubNames(env))[club]) return json({ error: "That club was not found." }, 400);
+  }
+  const newFile = file && typeof file !== "string" && file.size > 0;
+  if (newFile) {
+    if (!FILE_TYPES[file.type]) return json({ error: "The flyer must be a picture (JPG, PNG) or a PDF." }, 400);
+    if (file.size > MAX_BYTES) return json({ error: "That file is over 5 MB. Try a smaller picture." }, 400);
+  }
+  const exp = expiryFor(last);
+  let ct = old.ct, prev = old.prev ? 1 : 0;
+  if (newFile) {
+    const hasPrev = file.type === "application/pdf" && preview && typeof preview !== "string" && preview.size > 0 && preview.size <= 3 * 1024 * 1024 && preview.type === "image/jpeg";
+    if (hasPrev) await env.FLYERS.put("v:" + id, await preview.arrayBuffer(), { expiration: exp });
+    else await env.FLYERS.delete("v:" + id);
+    await env.FLYERS.put("f:" + id, await file.arrayBuffer(), { expiration: exp });
+    ct = file.type; prev = hasPrev ? 1 : 0;
+  } else if (last !== old.last) {
+    /* the dates moved: give the stored picture the matching clean-up day */
+    const f = await env.FLYERS.get("f:" + id, "arrayBuffer");
+    if (f) await env.FLYERS.put("f:" + id, f, { expiration: exp });
+    if (old.prev) { const v = await env.FLYERS.get("v:" + id, "arrayBuffer"); if (v) await env.FLYERS.put("v:" + id, v, { expiration: exp }); }
+  }
+  await D.prepare("UPDATE flyers SET title = ?, type = ?, date = ?, end = ?, last = ?, place = ?, ct = ?, prev = ?, club = ? WHERE id = ?")
+    .bind(title, type, date, end, last, where, ct, prev, club, id).run();
+  return json({ ok: true });
 }
 
 async function addFlyer(request, env) {
@@ -312,9 +362,11 @@ async function cdb(env) {
     for (const k in more) if (have.indexOf(k) < 0) await D.prepare("ALTER TABLE clubs ADD COLUMN " + k + " " + more[k]).run();
     const hadLessons = await D.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'lessons'").first();
     await D.prepare("CREATE TABLE IF NOT EXISTS lessons (id INTEGER PRIMARY KEY AUTOINCREMENT, club TEXT NOT NULL, dow INTEGER NOT NULL, starts TEXT NOT NULL DEFAULT '', time TEXT NOT NULL DEFAULT '', cls TEXT NOT NULL, hall TEXT NOT NULL DEFAULT '', other TEXT NOT NULL DEFAULT '', cost TEXT NOT NULL DEFAULT '', deal TEXT NOT NULL DEFAULT '')").run();
+    const lhave = ((await D.prepare("PRAGMA table_info(lessons)").all()).results || []).map((c) => c.name);
+    if (lhave.indexOf("kind") < 0) await D.prepare("ALTER TABLE lessons ADD COLUMN kind TEXT NOT NULL DEFAULT ''").run();
     if (!hadLessons) {
       for (const l of SEED_LESSONS) {
-        await D.prepare("INSERT INTO lessons (club, dow, starts, time, cls, hall, other, cost, deal) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(l.club, l.dow, l.starts, l.time, l.cls, l.hall, l.other, l.cost, l.deal).run();
+        await D.prepare("INSERT INTO lessons (club, dow, starts, time, cls, hall, other, cost, deal, kind) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(l.club, l.dow, l.starts, l.time, l.cls, l.hall, l.other, l.cost, l.deal, lessonKind(l)).run();
       }
     }
     if (!had) {
@@ -473,12 +525,19 @@ async function clubsPage(request, env) {
 
 /* ---- lessons: the beginner classes shown on the Learn page ---- */
 const DOWS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const LESSON_KINDS = [["square", "Square dancing"], ["round", "Round dancing"], ["line", "Line dancing"], ["clog", "Clogging"]];
+/* the kind of dance a class teaches; older classes with no kind saved are worked out from the class name */
+function lessonKind(l) {
+  if (l && LESSON_KINDS.some((k) => k[0] === l.kind)) return l.kind;
+  const t = String((l && l.cls) || "");
+  return /round|cue/i.test(t) ? "round" : /line/i.test(t) ? "line" : /clog/i.test(t) ? "clog" : "square";
+}
 async function listLessons(env, clubId) {
   const D = await cdb(env);
   const q = clubId
-    ? D.prepare("SELECT id, club, dow, starts, time, cls, hall, other, cost, deal FROM lessons WHERE club = ? ORDER BY dow ASC, id ASC").bind(clubId)
-    : D.prepare("SELECT id, club, dow, starts, time, cls, hall, other, cost, deal FROM lessons ORDER BY dow ASC, id ASC");
-  return (await q.all()).results || [];
+    ? D.prepare("SELECT id, club, dow, starts, time, cls, hall, other, cost, deal, kind FROM lessons WHERE club = ? ORDER BY dow ASC, id ASC").bind(clubId)
+    : D.prepare("SELECT id, club, dow, starts, time, cls, hall, other, cost, deal, kind FROM lessons ORDER BY dow ASC, id ASC");
+  return ((await q.all()).results || []).map((r) => ({ ...r, kind: lessonKind(r) }));
 }
 function parseLessons(arr) {
   if (!Array.isArray(arr) || arr.length > 8) return { error: "Please list no more than 8 classes." };
@@ -490,7 +549,7 @@ function parseLessons(arr) {
     if (!cls) return { error: "Please say what each class is, for example Beginning square dance." };
     const dow = parseInt(b.dow, 10);
     if (!(dow >= 0 && dow <= 6)) return { error: "Please choose the night of the week for each class." };
-    list.push({ dow, starts, time, cls, hall: HALLS.some((h) => h.id === b.hall) ? b.hall : "", other: clean(b.other, 80), cost: clean(b.cost, 60), deal: clean(b.deal, 60) });
+    list.push({ kind: lessonKind({ kind: b.kind, cls }), dow, starts, time, cls, hall: HALLS.some((h) => h.id === b.hall) ? b.hall : "", other: clean(b.other, 80), cost: clean(b.cost, 60), deal: clean(b.deal, 60) });
   }
   return { list };
 }
@@ -498,21 +557,22 @@ async function saveLessons(env, clubId, list) {
   const D = await cdb(env);
   await D.prepare("DELETE FROM lessons WHERE club = ?").bind(clubId).run();
   for (const l of list) {
-    await D.prepare("INSERT INTO lessons (club, dow, starts, time, cls, hall, other, cost, deal) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(clubId, l.dow, l.starts, l.time, l.cls, l.hall, l.other, l.cost, l.deal).run();
+    await D.prepare("INSERT INTO lessons (club, dow, starts, time, cls, hall, other, cost, deal, kind) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(clubId, l.dow, l.starts, l.time, l.cls, l.hall, l.other, l.cost, l.deal, l.kind).run();
   }
 }
 function renderLessons(lessons, clubs) {
   const names = {}, hallById = {};
-  clubs.forEach((c) => { names[c.id] = c.name; });
+  const sites = {};
+  clubs.forEach((c) => { names[c.id] = c.name; if (c.site) sites[c.id] = c.site; });
   HALLS.forEach((h) => { hallById[h.id] = h; });
   let rows = "";
   lessons.filter((l) => names[l.club]).forEach((l) => {
     const h = hallById[l.hall];
     const where = h ? hesc(h.name) + "<br>" + dirLink(hallQuery(h), h.street + ", " + h.short, "", "Get directions to " + h.name) : l.other ? dirLink(l.other, l.other, "", "Get directions to " + l.other) : "Ask the club";
-    rows += '<tr><td data-label="Night">' + DOWS[l.dow] + (l.starts ? ", " + hesc(l.starts) : "") + (l.time ? "<br>" + hesc(l.time) : "") + "</td>" +
+    rows += '<tr data-kind="' + lessonKind(l) + '"><td data-label="Night">' + DOWS[l.dow] + (l.starts ? ", " + hesc(l.starts) : "") + (l.time ? "<br>" + hesc(l.time) : "") + "</td>" +
       '<td data-label="Class">' + hesc(l.cls) + "</td>" +
       '<td data-label="Where">' + where + "</td>" +
-      '<td data-label="Club">' + hesc(names[l.club]) + "</td>" +
+      '<td data-label="Club">' + (sites[l.club] ? '<a href="' + hesc(sites[l.club]) + '" target="_blank" rel="noopener">' + hesc(names[l.club]) + '<span class="sr"> (website, opens in a new tab)</span></a>' : hesc(names[l.club])) + "</td>" +
       '<td data-label="Cost">' + (l.cost ? hesc(l.cost) : "Ask the club") + (l.deal ? "<br><b>" + hesc(l.deal) + "</b>" : "") + "</td></tr>\n";
   });
   return "\n" + (rows || '<tr><td data-label="Night" colspan="5">Class dates are being posted. Please check back soon.</td></tr>\n');
@@ -748,7 +808,8 @@ function clubInfo(row, lessons, admin) {
     club: { id: c.id, name: c.name, kind: c.kind, style: c.style, sched: c.sched, halls: c.halls, other: c.other, site: c.site, phone: c.phone, email: c.email, note: c.note },
     halls: HALLS.map((h) => ({ id: h.id, name: h.name, address: h.street + ", " + h.city })),
     kinds: KINDS, dows: DOWS,
-    lessons: lessons.map((l) => ({ dow: l.dow, starts: l.starts, time: l.time, cls: l.cls, hall: l.hall, other: l.other, cost: l.cost, deal: l.deal })),
+    lessonKinds: LESSON_KINDS,
+    lessons: lessons.map((l) => ({ kind: lessonKind(l), dow: l.dow, starts: l.starts, time: l.time, cls: l.cls, hall: l.hall, other: l.other, cost: l.cost, deal: l.deal })),
   };
   if (admin) o.login = { email: c.login, hasPw: c.hasPw, must: c.must, last: c.last };
   return o;
@@ -892,24 +953,24 @@ return fetch(PDFJS+"pdf.worker.min.mjs").then(function(r){if(!r.ok)throw new Err
 lib.GlobalWorkerOptions.workerSrc=URL.createObjectURL(new Blob([code],{type:"text/javascript"}));
 return file.arrayBuffer();
 }).then(function(buf){return lib.getDocument({data:buf}).promise;}).then(function(doc){return doc.getPage(1);}).then(function(page){
-var v1=page.getViewport({scale:1}),sc=Math.min(3,1600/Math.max(v1.width,v1.height)),vp=page.getViewport({scale:sc});
+var v1=page.getViewport({scale:1}),sc=Math.min(4,2400/Math.max(v1.width,v1.height)),vp=page.getViewport({scale:sc});
 var c=document.createElement("canvas");c.width=Math.round(vp.width);c.height=Math.round(vp.height);
 var x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);
 return page.render({canvasContext:x,viewport:vp}).promise.then(function(){
-return new Promise(function(res,rej){c.toBlob(function(b){b?res(new File([b],"flyer.jpg",{type:"image/jpeg"})):rej(new Error("blob"));},"image/jpeg",0.88);});
+return new Promise(function(res,rej){var q=0.9;(function go(){c.toBlob(function(b){if(!b){rej(new Error("blob"));return;}if(b.size>2800000&&q>0.6){q-=0.1;go();return;}res(new File([b],"flyer.jpg",{type:"image/jpeg"}));},"image/jpeg",q);})();});
 });
 });
 });
 }
 function shrink(file){
 return new Promise(function(res){
-if(!/^image\\/(jpeg|png|webp)$/.test(file.type)||(file.size<1400000)){res(file);return;}
+if(!/^image\\/(jpeg|png|webp)$/.test(file.type)||(file.size<2500000)){res(file);return;}
 var img=new Image(),u=URL.createObjectURL(file);
 img.onload=function(){
-var max=1800,s=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement("canvas");
+var max=2600,s=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement("canvas");
 c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);
 var x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);
-c.toBlob(function(b){URL.revokeObjectURL(u);res(b&&b.size<file.size?new File([b],"flyer.jpg",{type:"image/jpeg"}):file);},"image/jpeg",0.86);
+var fin=function(b){URL.revokeObjectURL(u);res(b&&b.size<file.size?new File([b],"flyer.jpg",{type:"image/jpeg"}):file);};c.toBlob(function(b){if(b&&b.size>4700000)c.toBlob(fin,"image/jpeg",0.78);else fin(b);},"image/jpeg",0.9);
 };
 img.onerror=function(){URL.revokeObjectURL(u);res(file);};
 img.src=u;
@@ -955,6 +1016,9 @@ a.clubedit{display:inline-block;border:2px solid var(--rule);border-radius:2px;b
 @media(max-width:560px){.row{grid-template-columns:1fr}}
 .msg{margin-top:14px;padding:11px 14px;border:2px solid;border-radius:2px;font-weight:700}
 .msg.ok{background:var(--ok-bg);color:var(--ok);border-color:var(--ok)}.msg.err{background:var(--err-bg);color:var(--err);border-color:var(--err)}
+dialog#edDlg{border:2px solid var(--rule);background:var(--surface);color:var(--ink);padding:22px 24px;width:min(34em,94vw);max-height:92vh;overflow:auto;box-shadow:8px 8px 0 var(--rule)}
+dialog#edDlg::backdrop{background:rgba(38,17,47,.55)}
+dialog#edDlg h2{margin-top:0}
 .item{display:flex;gap:14px;align-items:center;padding:12px 0;border-top:1px solid var(--line);flex-wrap:wrap}
 .item:first-child{border-top:0}
 .item img,.item .pdfbox{width:58px;height:76px;object-fit:cover;border:2px solid var(--rule);flex:none;background:var(--wash)}
@@ -1135,10 +1199,12 @@ ${UPLOAD_JS}
 function checked(n){return Array.prototype.map.call(document.querySelectorAll('input[name="'+n+'"]:checked'),function(x){return x.value;});}
 function hallOptions(sel){return '<option value="">Somewhere else, or ask the club</option>'+info.halls.map(function(h){return '<option value="'+esc(h.id)+'"'+(sel===h.id?' selected':'')+'>'+esc(h.name)+'</option>';}).join("");}
 function lessonRow(l,i){
+var kinds=(info.lessonKinds||[["square","Square dancing"]]).map(function(k){return '<option value="'+esc(k[0])+'"'+((l.kind||"square")===k[0]?' selected':'')+'>'+esc(k[1])+'</option>';}).join("");
 var dows=info.dows.map(function(d,k){return '<option value="'+k+'"'+(+l.dow===k?' selected':'')+'>'+d+'</option>';}).join("");
 return '<div class="lrow" data-i="'+i+'"><h3>Class '+(i+1)+'</h3>'+
 '<div class="row"><div><label for="ld'+i+'">Night</label><select id="ld'+i+'" class="l-dow">'+dows+'</select></div><div><label for="ls'+i+'">Starting <small>(for example: from Jan 13)</small></label><input id="ls'+i+'" class="l-starts" maxlength="30" value="'+esc(l.starts||"")+'"></div></div>'+
 '<div class="row"><div><label for="lt'+i+'">Time <small>(for example: 7&ndash;8:30 pm)</small></label><input id="lt'+i+'" class="l-time" maxlength="30" value="'+esc(l.time||"")+'"></div><div><label for="lc'+i+'">Cost <small>(for example: $5 / lesson)</small></label><input id="lc'+i+'" class="l-cost" maxlength="60" value="'+esc(l.cost||"")+'"></div></div>'+
+'<label for="lq'+i+'">Kind of dancing <small>(this is what the Learn page filter uses)</small></label><select id="lq'+i+'" class="l-kind">'+kinds+'</select>'+
 '<label for="lk'+i+'">Class <small>(for example: Beginning square dance)</small></label><input id="lk'+i+'" class="l-cls" maxlength="100" value="'+esc(l.cls||"")+'">'+
 '<label for="lh'+i+'">Where</label><select id="lh'+i+'" class="l-hall">'+hallOptions(l.hall||"")+'</select>'+
 '<input class="l-other" maxlength="80" aria-label="Another place, if it is not in the list" placeholder="Not in the list? Type the place and address" value="'+esc(l.other||"")+'" style="margin-top:8px">'+
@@ -1147,7 +1213,7 @@ return '<div class="lrow" data-i="'+i+'"><h3>Class '+(i+1)+'</h3>'+
 }
 function collectLessons(){
 return Array.prototype.map.call(document.querySelectorAll("#lessons .lrow"),function(r){var g=function(c){return r.querySelector(c).value;};
-return {dow:g(".l-dow"),starts:g(".l-starts"),time:g(".l-time"),cost:g(".l-cost"),cls:g(".l-cls"),hall:g(".l-hall"),other:g(".l-other"),deal:g(".l-deal")};});
+return {kind:g(".l-kind"),dow:g(".l-dow"),starts:g(".l-starts"),time:g(".l-time"),cost:g(".l-cost"),cls:g(".l-cls"),hall:g(".l-hall"),other:g(".l-other"),deal:g(".l-deal")};});
 }
 function drawLessons(list){
 $("lessons").innerHTML=list.length?list.map(lessonRow).join(""):'<p class="hint">No classes listed yet. Press "Add a class" to add one.</p>';
@@ -1192,7 +1258,7 @@ if(admin)$("h1").textContent=$("name").value;
 $("addLesson").addEventListener("click",function(){
 var list=collectLessons();
 if(list.length>=8){show($("lmsg2"),"Eight classes is the most that fits. Please remove one first.","err");return;}
-list.push({dow:0,starts:"",time:"",cost:"",cls:"",hall:(club.halls&&club.halls[0])||"",other:"",deal:""});
+list.push({kind:String(club.kind||"square").split(" ")[0],dow:0,starts:"",time:"",cost:"",cls:"",hall:(club.halls&&club.halls[0])||"",other:"",deal:""});
 drawLessons(list);
 var rows=document.querySelectorAll("#lessons .lrow");rows[rows.length-1].querySelector("select").focus();
 });
@@ -1399,6 +1465,10 @@ export default {
       return json({ ok: true });
     }
     m = path.match(/^\/api\/admin\/flyers\/([a-z0-9]+)$/);
+    if (m && request.method === "PUT") {
+      const bad = await checkAuth(request, env); if (bad) return bad;
+      return updateFlyer(request, env, m[1]);
+    }
     if (m && request.method === "DELETE") {
       const bad = await checkAuth(request, env); if (bad) return bad;
       const D = await db(env);
@@ -1427,7 +1497,22 @@ const ADMIN_HTML = `<!DOCTYPE html>
 <meta name="robots" content="noindex, nofollow">
 <title>Admin | Spokane Area Council</title>
 ${FONTS_LINK}
-<style>${PRIVATE_CSS}</style></head><body>
+<style>${PRIVATE_CSS}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+.card{scroll-margin-top:76px}
+#clubsList .item .t span{display:block}
+nav.tabs{position:sticky;top:0;z-index:20;display:flex;gap:8px;overflow-x:auto;white-space:nowrap;margin:-26px -18px 18px;padding:10px 18px;background:var(--bg);border-bottom:2px solid var(--rule);-webkit-overflow-scrolling:touch}
+nav.tabs a{flex:none;font:700 1rem var(--caps);letter-spacing:.04em;color:var(--ink);text-decoration:none;background:var(--surface);border:2px solid var(--rule);border-radius:2px;padding:6px 14px 5px;box-shadow:3px 3px 0 var(--rule)}
+nav.tabs a:hover{background:var(--wash)}
+nav.tabs a[aria-current="true"]{background:var(--rule);color:var(--bg)}
+nav.tabs a[hidden]{display:none}
+nav.tabs .badge{margin-left:2px;padding:0 7px}
+.totop{position:fixed;right:16px;bottom:16px;z-index:30;font:700 1.05rem var(--caps);letter-spacing:.05em;background:var(--violet);color:#fffdf8;border:2px solid var(--rule);border-radius:2px;padding:10px 16px 9px;box-shadow:4px 4px 0 var(--rule);cursor:pointer;margin:0}
+.totop[hidden]{display:none}
+@media (prefers-color-scheme:dark){.totop{color:#150d1b}nav.tabs a[aria-current="true"]{color:#150d1b}}
+@media print{nav.tabs,.totop{display:none}}
+</style></head><body>
 <header><div class="hd"><img src="/logo-header.webp" alt=""><div><h1>Council admin <span class="pill">Private</span></h1><p>Spokane Area Council. Flyers and club information.</p><p id="who" hidden></p></div></div></header>
 <main>
 <section class="card" id="login">
@@ -1439,13 +1524,21 @@ ${FONTS_LINK}
 </section>
 
 <div id="app" hidden>
+<nav class="tabs" id="tabs" aria-label="Jump to a section">
+<a href="#pendCard" id="tPend" hidden>Approvals <span class="badge" id="tPendN"></span></a>
+<a href="#addCard">Add flyer</a>
+<a href="#liveCard">Live flyers</a>
+<a href="#clubsCard">Clubs</a>
+<a href="#emailCard">Daily email</a>
+<a href="#loginCard">My login</a>
+</nav>
 <section class="card" id="pendCard" hidden>
 <h2>Waiting for your approval <span class="badge" id="pendN">0</span></h2>
 <div id="pend"></div>
 <p class="hint"><b>Approve</b> puts the flyer on the Flyers page. <b>Reject</b> deletes it. Visitors cannot see these until you approve them.</p>
 </section>
 
-<section class="card">
+<section class="card" id="addCard">
 <h2>Add a flyer</h2>
 <form id="f">
 <label for="title">Title <small>(for example, Summer Festival &amp; Salmon BBQ)</small></label>
@@ -1468,18 +1561,39 @@ ${FONTS_LINK}
 <p class="hint"><b>The flyer disappears from the website by itself the day after the event.</b></p>
 </section>
 
-<section class="card">
+<section class="card" id="liveCard">
 <h2>Flyers on the website now</h2>
 <div id="list"><p class="hint">Loading...</p></div>
-<p class="hint">Tap Delete to take a flyer down early.</p>
+<p class="hint">Tap Edit to change a flyer's details or picture. Tap Delete to take a flyer down early.</p>
 </section>
-<section class="card">
+<dialog id="edDlg" aria-labelledby="edH">
+<form id="edF" method="dialog">
+<h2 id="edH">Edit flyer</h2>
+<label for="edTitle">Title</label>
+<input id="edTitle" maxlength="80" required>
+<div class="row">
+<div><label for="edType">Type</label><select id="edType"><option>Dance</option><option>Lessons</option><option>Special event</option></select></div>
+<div><label for="edDate">Event date</label><input id="edDate" type="date" required></div>
+</div>
+<label for="edEnd">Last day <small>(only if more than one day, otherwise leave empty)</small></label>
+<input id="edEnd" type="date">
+<label for="edWhere">Where <small>(optional)</small></label>
+<input id="edWhere" maxlength="100">
+<label for="edClub">Hosted by club <small>(optional)</small></label>
+<select id="edClub"><option value="">No club</option></select>
+<label for="edFile">Replace the picture or PDF <small>(only if you want to swap it; otherwise leave empty)</small></label>
+<input id="edFile" type="file" accept="image/*,application/pdf">
+<p style="margin:18px 0 0"><button id="edSave" type="submit">Save changes</button> <button id="edCancel" class="light" type="button">Cancel</button></p>
+<div class="msg" id="edMsg" hidden></div>
+</form>
+</dialog>
+<section class="card" id="clubsCard">
 <h2>Clubs</h2>
 <div id="clubsList"><p class="hint">Loading...</p></div>
 <p style="margin:16px 0 0"><a class="clubbtn" href="/club-edit?new=1">Add a club</a></p>
 <p class="hint">Each club has one person who signs in at <b>/club</b> to keep the club's information, beginner lessons and flyers up to date. Their changes show on the website right away. <b>Edit</b> lets you change anything for any club and set up that person's login.</p>
 </section>
-<section class="card">
+<section class="card" id="emailCard">
 <h2>Daily email</h2>
 <p class="hint" style="margin-top:0">At 8 pm every day, an email is sent only if flyers are waiting for approval.</p>
 <p style="margin:14px 0 0"><button class="light" id="testmail" type="button">Send me a test email</button></p>
@@ -1504,6 +1618,7 @@ ${FONTS_LINK}
 <p><button class="light" id="out" type="button">Lock this page</button></p>
 </div>
 </main>
+<button type="button" class="totop" id="toTop" aria-label="Back to the top" hidden><span aria-hidden="true">&uarr;</span> Top</button>
 <script>
 (function(){
 var pw=sessionStorage.getItem("fpw")||"";
@@ -1513,20 +1628,22 @@ function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp
 function api(path,opts){opts=opts||{};opts.headers=Object.assign({"x-admin-password":pw},opts.headers||{});return fetch(path,opts).then(function(r){return r.json().catch(function(){return {};}).then(function(d){if(!r.ok)throw new Error(d.error||"Something went wrong.");return d;});});}
 function nice(d){var p=d.split("-");return new Date(+p[0],+p[1]-1,+p[2]).toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric",year:"numeric"});}
 function blobUrl(path){return fetch(path,{headers:{"x-admin-password":pw}}).then(function(r){if(!r.ok)throw new Error("x");return r.blob();}).then(function(b){return URL.createObjectURL(b);});}
+var FL={},CL=[];
 function noFlyers(){if(!$("list").querySelector(".item"))$("list").innerHTML='<p class="hint">No flyers yet.</p>';}
 function setPend(){var n=$("pend").querySelectorAll(".pitem").length;$("pendN").textContent=n;$("pendCard").hidden=!n;}
 function load(){
 return api("/api/admin/flyers").then(function(d){
 var rows=d.live||[],pend=d.pending||[];
+FL={};rows.concat(pend).forEach(function(f){FL[f.id]=f;});
 $("login").hidden=true;$("app").hidden=false;
 if(!rows.length){$("list").innerHTML='<p class="hint">No flyers yet.</p>';}else{
 $("list").innerHTML=rows.map(function(f){
 var th=(f.pdf&&!f.preview)?'<div class="pdfbox">PDF</div>':'<img src="'+esc(f.preview||f.file)+'" alt="">';
-return '<div class="item">'+th+'<div class="t"><b>'+esc(f.title)+'</b><span>'+esc(f.type)+' &middot; '+nice(f.date)+(f.end?' to '+nice(f.end):'')+'</span></div><button class="del" type="button" data-id="'+esc(f.id)+'" data-t="'+esc(f.title)+'">Delete</button></div>';
+return '<div class="item">'+th+'<div class="t"><b>'+esc(f.title)+'</b><span>'+esc(f.type)+' &middot; '+nice(f.date)+(f.end?' to '+nice(f.end):'')+'</span></div><button class="light small edit" type="button" data-id="'+esc(f.id)+'">Edit</button><button class="del" type="button" data-id="'+esc(f.id)+'" data-t="'+esc(f.title)+'">Delete</button></div>';
 }).join("");}
 $("pend").innerHTML=pend.map(function(f){
 var th=(f.pdf&&!f.preview)?'<div class="pdfbox">PDF</div>':'<img alt="" data-src="'+esc(f.preview||f.file)+'">';
-return '<div class="item pitem" data-id="'+esc(f.id)+'" data-file="'+esc(f.file)+'" data-t="'+esc(f.title)+'">'+th+'<div class="t"><b>'+esc(f.title)+'</b><span>'+esc(f.type)+' &middot; '+nice(f.date)+(f.end?' to '+nice(f.end):'')+'</span>'+(f.where?'<span>Where: '+esc(f.where)+'</span>':'')+'<span>From: '+esc(f.name)+' &middot; <a href="mailto:'+esc(f.email)+'">'+esc(f.email)+'</a></span>'+(f.note?'<div class="note">'+esc(f.note)+'</div>':'')+'<button class="light small view" type="button">View full size</button></div><div class="acts"><button class="ok approve" type="button">Approve</button><button class="del reject" type="button">Reject</button></div></div>';
+return '<div class="item pitem" data-id="'+esc(f.id)+'" data-file="'+esc(f.file)+'" data-t="'+esc(f.title)+'">'+th+'<div class="t"><b>'+esc(f.title)+'</b><span>'+esc(f.type)+' &middot; '+nice(f.date)+(f.end?' to '+nice(f.end):'')+'</span>'+(f.where?'<span>Where: '+esc(f.where)+'</span>':'')+'<span>From: '+esc(f.name)+' &middot; <a href="mailto:'+esc(f.email)+'">'+esc(f.email)+'</a></span>'+(f.note?'<div class="note">'+esc(f.note)+'</div>':'')+'<button class="light small view" type="button">View full size</button> <button class="light small edit" type="button">Edit details</button></div><div class="acts"><button class="ok approve" type="button">Approve</button><button class="del reject" type="button">Reject</button></div></div>';
 }).join("");
 setPend();
 Array.prototype.forEach.call($("pend").querySelectorAll("img[data-src]"),function(im){blobUrl(im.getAttribute("data-src")).then(function(u){im.src=u;}).catch(function(){});});
@@ -1558,6 +1675,7 @@ api("/api/admin/password/reset",{method:"POST",headers:{"content-type":"applicat
 });
 function loadClubs(){
 return api("/api/admin/clubs").then(function(list){
+CL=list;
 $("clubsList").innerHTML=list.length?list.map(function(c){
 var st=c.login?(c.hasPw?(c.must?'Login set up, not signed in yet':(c.last?'Last signed in '+nice(c.last.slice(0,10)):'Login set up')):'No login'):'No login yet';
 return '<div class="item"><div class="t"><b>'+esc(c.name)+'</b><span>'+esc(c.style)+(c.sched?' &middot; '+esc(c.sched):'')+(c.updated?' &middot; changed '+nice(c.updated.slice(0,10))+(c.by?' by '+esc(c.by):''):'')+'</span><span>'+esc(st)+(c.login?' &middot; '+esc(c.login):'')+'</span></div><a class="clubedit" href="/club-edit?id='+encodeURIComponent(c.id)+'">Edit</a></div>';
@@ -1614,6 +1732,49 @@ return api("/api/admin/flyers",{method:"POST",body:fd});
 show($("msg"),"Done! The flyer is now on the Flyers page. It can take up to a minute to show.","ok");
 $("f").reset();return load();
 }).catch(function(er){show($("msg"),er.message,"err");}).then(function(){btn.disabled=false;btn.textContent="Post flyer";});
+});
+(function(){
+var tabs=Array.prototype.slice.call(document.querySelectorAll("#tabs a"));
+var pc=$("pendCard"),pn=$("pendN");
+function syncPend(){$("tPend").hidden=pc.hidden;$("tPendN").textContent=pn.textContent;}
+new MutationObserver(syncPend).observe(pc,{attributes:true,attributeFilter:["hidden"]});
+new MutationObserver(syncPend).observe(pn,{childList:true,characterData:true,subtree:true});
+syncPend();
+function onScroll(){
+var y=window.pageYOffset||document.documentElement.scrollTop,appOn=!$("app").hidden;
+$("toTop").hidden=!(appOn&&y>500);
+var cur=null;
+tabs.forEach(function(a){var t=$(a.getAttribute("href").slice(1));if(t&&!t.hidden&&t.getBoundingClientRect().top<=110)cur=a;});
+tabs.forEach(function(a){if(a===cur)a.setAttribute("aria-current","true");else a.removeAttribute("aria-current");});
+if(cur&&cur.scrollIntoView&&tabs.length&&$("tabs").scrollWidth>$("tabs").clientWidth){var box=$("tabs");box.scrollLeft=cur.offsetLeft-20;}
+}
+window.addEventListener("scroll",onScroll,{passive:true});window.addEventListener("resize",onScroll);
+$("toTop").addEventListener("click",function(){window.scrollTo({top:0});$("toTop").blur();});
+tabs.forEach(function(a){a.addEventListener("click",function(e){var t=$(a.getAttribute("href").slice(1));if(!t)return;e.preventDefault();t.scrollIntoView();if(t.id!=="pendCard")history.replaceState(null,"",location.pathname);});});
+onScroll();
+})();
+var edId=null;
+function openEdit(id){
+var f=FL[id];if(!f){alert("That flyer is not in the list any more. Please refresh the page.");return;}
+edId=id;$("edMsg").hidden=true;
+$("edTitle").value=f.title;$("edType").value=f.type;$("edDate").value=f.date;$("edEnd").value=f.end||"";$("edWhere").value=f.where||"";$("edFile").value="";
+$("edClub").innerHTML='<option value="">No club</option>'+CL.map(function(c){return '<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>';}).join("");
+$("edClub").value=f.clubId||"";
+if($("edDlg").showModal)$("edDlg").showModal();else $("edDlg").setAttribute("open","");
+}
+$("list").addEventListener("click",function(e){var b=e.target.closest("button.edit");if(b)openEdit(b.getAttribute("data-id"));});
+$("pend").addEventListener("click",function(e){var b=e.target.closest("button.edit");var row=e.target.closest(".pitem");if(b&&row)openEdit(row.getAttribute("data-id"));});
+$("edCancel").addEventListener("click",function(){$("edDlg").close();});
+$("edF").addEventListener("submit",function(e){
+e.preventDefault();
+var f=$("edFile").files[0],btn=$("edSave");btn.disabled=true;btn.textContent="Saving...";$("edMsg").hidden=true;
+(!f?Promise.resolve({file:null,preview:null}):(f.type==="application/pdf"?pdfToPicture(f).then(function(pv){return {file:f,preview:pv};},function(){return {file:f,preview:null};}):shrink(f).then(function(x){return {file:x,preview:null};}))).then(function(o){
+var fd=new FormData();
+fd.append("title",$("edTitle").value);fd.append("type",$("edType").value);fd.append("date",$("edDate").value);
+fd.append("end",$("edEnd").value);fd.append("where",$("edWhere").value);fd.append("club",$("edClub").value);
+if(o.file){fd.append("file",o.file,o.file.name||"flyer");if(o.preview)fd.append("preview",o.preview,"preview.jpg");}
+return api("/api/admin/flyers/"+edId,{method:"PUT",body:fd});
+}).then(function(){$("edDlg").close();return load();}).catch(function(er){show($("edMsg"),er.message,"err");}).then(function(){btn.disabled=false;btn.textContent="Save changes";});
 });
 if(pw)unlock();
 })();
