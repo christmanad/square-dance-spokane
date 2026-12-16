@@ -116,14 +116,17 @@ async function checkAuth(request, env) {
   return json({ error: "That password is not right." }, 401);
 }
 
-const COLS = "id, title, type, date, end, last, place, ct, prev, status, sname, semail, note, created, club";
+const COLS = "id, title, type, date, end, last, place, ct, prev, status, sname, semail, note, created, club, slot";
+/* the special-event cards on the Events page that a flyer can be shown under (the ids are used in events.html) */
+const SLOTS = [["fifth", "Fifth Saturday Dance"], ["festival", "Summer Festival & Salmon BBQ"]];
+const validSlot = (v) => (SLOTS.some((s) => s[0] === String(v || "")) ? String(v) : "");
 let tableReady = null; /* remembers which database was already prepared */
 async function db(env) {
   if (tableReady !== env.DB) {
     await env.DB.prepare("CREATE TABLE IF NOT EXISTS flyers (id TEXT PRIMARY KEY, title TEXT NOT NULL, type TEXT NOT NULL, date TEXT NOT NULL, end TEXT NOT NULL DEFAULT '', last TEXT NOT NULL, place TEXT NOT NULL DEFAULT '', ct TEXT NOT NULL, prev INTEGER NOT NULL DEFAULT 0, created TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'live', sname TEXT NOT NULL DEFAULT '', semail TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', club TEXT NOT NULL DEFAULT '')").run();
     /* older databases get the new columns added once */
     const have = ((await env.DB.prepare("PRAGMA table_info(flyers)").all()).results || []).map((c) => c.name);
-    const wanted = { status: "TEXT NOT NULL DEFAULT 'live'", sname: "TEXT NOT NULL DEFAULT ''", semail: "TEXT NOT NULL DEFAULT ''", note: "TEXT NOT NULL DEFAULT ''", club: "TEXT NOT NULL DEFAULT ''" };
+    const wanted = { status: "TEXT NOT NULL DEFAULT 'live'", sname: "TEXT NOT NULL DEFAULT ''", semail: "TEXT NOT NULL DEFAULT ''", note: "TEXT NOT NULL DEFAULT ''", club: "TEXT NOT NULL DEFAULT ''", slot: "TEXT NOT NULL DEFAULT ''" };
     for (const k in wanted) if (have.indexOf(k) < 0) await env.DB.prepare("ALTER TABLE flyers ADD COLUMN " + k + " " + wanted[k]).run();
     tableReady = env.DB;
   }
@@ -150,6 +153,7 @@ async function listFlyers(env, status, clubId) {
       download: "/api/flyers/" + m.id + "/file?download=1",
       club: m.club ? names[m.club] || "" : "",
       clubId: m.club || "",
+      slot: m.slot || "",
     };
     if (status === "pending") { o.name = m.sname; o.email = m.semail; o.note = m.note; o.sent = m.created; }
     return o;
@@ -179,6 +183,7 @@ async function saveFlyer(form, env, status, clubId) {
   if (!file || typeof file === "string" || !file.size) return json({ error: "Please choose a flyer picture or PDF." }, 400);
   if (!FILE_TYPES[file.type]) return json({ error: "The flyer must be a picture (JPG, PNG) or a PDF." }, 400);
   if (file.size > MAX_BYTES) return json({ error: "That file is over 5 MB. Try a smaller picture." }, 400);
+  const slot = status === "live" && !clubId ? validSlot(form.get("slot")) : ""; /* only the webmaster can put a flyer on the Events page */
   let sname = "", semail = "", note = "";
   if (status === "pending") {
     sname = String(form.get("name") || "").trim().slice(0, 80);
@@ -195,8 +200,8 @@ async function saveFlyer(form, env, status, clubId) {
   if (hasPrev) await env.FLYERS.put("v:" + id, await preview.arrayBuffer(), { expiration: exp });
   await env.FLYERS.put("f:" + id, await file.arrayBuffer(), { expiration: exp });
   try {
-    await D.prepare("INSERT INTO flyers (id, title, type, date, end, last, place, ct, prev, created, status, sname, semail, note, club) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-      .bind(id, title, type, date, end, last, where, file.type, hasPrev ? 1 : 0, new Date().toISOString(), status, sname, semail, note, clubId || "").run();
+    await D.prepare("INSERT INTO flyers (id, title, type, date, end, last, place, ct, prev, created, status, sname, semail, note, club, slot) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+      .bind(id, title, type, date, end, last, where, file.type, hasPrev ? 1 : 0, new Date().toISOString(), status, sname, semail, note, clubId || "", slot).run();
   } catch (e) {
     await env.FLYERS.delete("f:" + id); await env.FLYERS.delete("v:" + id);
     return json({ error: "Could not save the flyer. Please try again." }, 500);
@@ -229,6 +234,8 @@ async function updateFlyer(request, env, id) {
     club = String(form.get("club") || "");
     if (club && !(await clubNames(env))[club]) return json({ error: "That club was not found." }, 400);
   }
+  let slot = old.slot || "";
+  if (form.has("slot")) slot = validSlot(form.get("slot"));
   const newFile = file && typeof file !== "string" && file.size > 0;
   if (newFile) {
     if (!FILE_TYPES[file.type]) return json({ error: "The flyer must be a picture (JPG, PNG) or a PDF." }, 400);
@@ -248,8 +255,8 @@ async function updateFlyer(request, env, id) {
     if (f) await env.FLYERS.put("f:" + id, f, { expiration: exp });
     if (old.prev) { const v = await env.FLYERS.get("v:" + id, "arrayBuffer"); if (v) await env.FLYERS.put("v:" + id, v, { expiration: exp }); }
   }
-  await D.prepare("UPDATE flyers SET title = ?, type = ?, date = ?, end = ?, last = ?, place = ?, ct = ?, prev = ?, club = ? WHERE id = ?")
-    .bind(title, type, date, end, last, where, ct, prev, club, id).run();
+  await D.prepare("UPDATE flyers SET title = ?, type = ?, date = ?, end = ?, last = ?, place = ?, ct = ?, prev = ?, club = ?, slot = ? WHERE id = ?")
+    .bind(title, type, date, end, last, where, ct, prev, club, slot, id).run();
   return json({ ok: true });
 }
 
@@ -1552,6 +1559,8 @@ nav.tabs .badge{margin-left:2px;padding:0 7px}
 <input id="end" type="date">
 <label for="where">Where <small>(optional)</small></label>
 <input id="where" maxlength="100" placeholder="Western Dance Center">
+<label for="slot">Also show on the Events page <small>(optional)</small></label>
+<select id="slot"><option value="">No, only on the Flyers page</option>${SLOTS.map((s) => '<option value="' + s[0] + '">Under: ' + s[1].replace(/&/g, "&amp;") + "</option>").join("")}</select>
 <label for="file">Flyer picture or PDF</label>
 <input id="file" type="file" accept="image/*,application/pdf" required>
 <p class="hint">Pictures from your phone are shrunk automatically. Visitors can download your file. For a PDF, a picture of its first page is made so it shows on the website. PDFs must be under 5 MB.</p>
@@ -1581,6 +1590,8 @@ nav.tabs .badge{margin-left:2px;padding:0 7px}
 <input id="edWhere" maxlength="100">
 <label for="edClub">Hosted by club <small>(optional)</small></label>
 <select id="edClub"><option value="">No club</option></select>
+<label for="edSlot">Also show on the Events page <small>(optional)</small></label>
+<select id="edSlot"><option value="">No, only on the Flyers page</option>${SLOTS.map((s) => '<option value="' + s[0] + '">Under: ' + s[1].replace(/&/g, "&amp;") + "</option>").join("")}</select>
 <label for="edFile">Replace the picture or PDF <small>(only if you want to swap it; otherwise leave empty)</small></label>
 <input id="edFile" type="file" accept="image/*,application/pdf">
 <p style="margin:18px 0 0"><button id="edSave" type="submit">Save changes</button> <button id="edCancel" class="light" type="button">Cancel</button></p>
@@ -1726,7 +1737,7 @@ var file=o.file;
 var fd=new FormData();
 if(o.preview)fd.append("preview",o.preview,"preview.jpg");
 fd.append("title",$("title").value);fd.append("type",$("type").value);fd.append("date",$("date").value);
-fd.append("end",$("end").value);fd.append("where",$("where").value);fd.append("file",file,file.name||"flyer");
+fd.append("end",$("end").value);fd.append("where",$("where").value);fd.append("slot",$("slot").value);fd.append("file",file,file.name||"flyer");
 return api("/api/admin/flyers",{method:"POST",body:fd});
 }).then(function(){
 show($("msg"),"Done! The flyer is now on the Flyers page. It can take up to a minute to show.","ok");
@@ -1759,7 +1770,7 @@ var f=FL[id];if(!f){alert("That flyer is not in the list any more. Please refres
 edId=id;$("edMsg").hidden=true;
 $("edTitle").value=f.title;$("edType").value=f.type;$("edDate").value=f.date;$("edEnd").value=f.end||"";$("edWhere").value=f.where||"";$("edFile").value="";
 $("edClub").innerHTML='<option value="">No club</option>'+CL.map(function(c){return '<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>';}).join("");
-$("edClub").value=f.clubId||"";
+$("edClub").value=f.clubId||"";$("edSlot").value=f.slot||"";
 if($("edDlg").showModal)$("edDlg").showModal();else $("edDlg").setAttribute("open","");
 }
 $("list").addEventListener("click",function(e){var b=e.target.closest("button.edit");if(b)openEdit(b.getAttribute("data-id"));});
@@ -1771,7 +1782,7 @@ var f=$("edFile").files[0],btn=$("edSave");btn.disabled=true;btn.textContent="Sa
 (!f?Promise.resolve({file:null,preview:null}):(f.type==="application/pdf"?pdfToPicture(f).then(function(pv){return {file:f,preview:pv};},function(){return {file:f,preview:null};}):shrink(f).then(function(x){return {file:x,preview:null};}))).then(function(o){
 var fd=new FormData();
 fd.append("title",$("edTitle").value);fd.append("type",$("edType").value);fd.append("date",$("edDate").value);
-fd.append("end",$("edEnd").value);fd.append("where",$("edWhere").value);fd.append("club",$("edClub").value);
+fd.append("end",$("edEnd").value);fd.append("where",$("edWhere").value);fd.append("club",$("edClub").value);fd.append("slot",$("edSlot").value);
 if(o.file){fd.append("file",o.file,o.file.name||"flyer");if(o.preview)fd.append("preview",o.preview,"preview.jpg");}
 return api("/api/admin/flyers/"+edId,{method:"PUT",body:fd});
 }).then(function(){$("edDlg").close();return load();}).catch(function(er){show($("edMsg"),er.message,"err");}).then(function(){btn.disabled=false;btn.textContent="Save changes";});
