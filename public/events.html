@@ -151,6 +151,23 @@ footer.foot{padding:44px 0 30px}
 
 </style>
 <link rel="stylesheet" href="theme.css">
+<style>
+.ev .evflyer{display:block;width:100%;padding:0;border:0;border-bottom:2px solid var(--rule);background:var(--bg);cursor:zoom-in}
+.ev .evflyer img{display:block;width:100%;height:auto;max-height:460px;object-fit:cover;object-position:top}
+.lb{position:fixed;inset:0;z-index:1000;background:rgba(20,10,40,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:20px}
+.lb[hidden]{display:none}
+.lb img{max-width:96vw;max-height:calc(100vh - 140px);width:auto;height:auto;border-radius:6px;background:#fff;box-shadow:0 20px 60px rgba(0,0,0,.5);cursor:zoom-in}
+.lb .lbhint{margin:0;color:#e6d8ff;font-size:.95rem;text-align:center}
+.lb.zoomed{overflow:auto;align-items:flex-start;justify-content:flex-start;padding:64px 12px 96px}
+.lb.zoomed img{max-width:none;max-height:none;cursor:zoom-out;flex:none}
+.lb.zoomed .lbhint{display:none}
+.lbbtns{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.lb .btn{background:#fff;color:#4a1fb0;margin:0}
+.lb .btn.light{background:transparent;color:#fff;border:2px solid #fff}
+.lb.zoomed .lbbtns{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);background:rgba(20,10,40,.9);padding:8px 12px;border-radius:12px;z-index:2}
+.lbx{position:absolute;top:12px;right:16px;width:46px;height:46px;border-radius:50%;border:0;background:#fff;color:#4a1fb0;font-size:2rem;line-height:1;cursor:pointer}
+.lb.zoomed .lbx{position:fixed}
+</style>
 </head>
 <body>
 <a class="skip" href="#top">Skip to main content</a>
@@ -167,6 +184,12 @@ footer.foot{padding:44px 0 30px}
 <div class="note flynote">Looking for dates? <a href="calendar.html"><b>See the WDA event calendar &rarr;</b></a></div>
 <div class="note flynote">Looking for a flyer? <a href="flyers.html"><b>See all current flyers &rarr;</b></a></div>
 <div class="evgrid" id="evGrid"></div>
+<div class="lb" id="lb" hidden role="dialog" aria-modal="true" aria-label="Flyer">
+<button type="button" class="lbx" id="lbX" aria-label="Close">&times;</button>
+<img id="lbImg" alt="" title="Tap to zoom in">
+<p class="lbhint">Tap the picture to zoom in and read the small print.</p>
+<div class="lbbtns"><a class="btn" id="lbDl" href="#" download>Download flyer</a><a class="btn light" id="lbOpen" href="#" target="_blank" rel="noopener">Open full size</a></div>
+</div>
 <div class="note">Hosting an event? <a href="flyers.html#submit">Send us your flyer</a> and we will add it to the <a href="flyers.html">Flyers page</a>.</div>
 </div></section>
 </main>
@@ -212,16 +235,45 @@ footer.foot{padding:44px 0 30px}
 
 /* To add an event: copy a line below and change the words. Flyers are posted on the Flyers page (squaredancespokane.org/admin). */
 var events=[
-{title:"Fifth Saturday Dance",when:"Months with five Saturdays",where:"Hosted by the Spokane Area Council",desc:"All square & round dancers welcome."},
-{title:"Summer Festival & Salmon BBQ",when:"August",where:"Western Dance Center, hosted by the Western Dance Association",desc:"A summer festival with a salmon barbecue."}
+{slot:"fifth",title:"Fifth Saturday Dance",when:"Months with five Saturdays",where:"Hosted by the Spokane Area Council",desc:"All square & round dancers welcome."},
+{slot:"festival",title:"Summer Festival & Salmon BBQ",when:"August",where:"Western Dance Center, hosted by the Western Dance Association",desc:"A summer festival with a salmon barbecue."}
 ];
 var g=document.getElementById("evGrid");
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
 events.forEach(function(e){
-var d=document.createElement("article");d.className="ev";
+var d=document.createElement("article");d.className="ev";d.setAttribute("data-slot",e.slot||"");
 d.innerHTML='<div class="nofly">Special event</div><div class="body"><h3>'+esc(e.title)+'</h3><p class="when">'+esc(e.when)+'</p><p>'+esc(e.where)+'</p><p>'+esc(e.desc)+'</p><a class="btn" href="flyers.html">Look for the flyer</a></div>';
 g.appendChild(d);
 });
+
+/* A flyer that the webmaster has put under one of these events (admin page: "Also show on the Events page") replaces the purple banner. */
+var lb=document.getElementById("lb"),lbImg=document.getElementById("lbImg"),lastFocus=null;
+function nice(f){function one(s){var p=s.split("-");return new Date(+p[0],+p[1]-1,+p[2]).toLocaleDateString("en-US",{weekday:"short",month:"long",day:"numeric"});}return f.end&&f.end!==f.date?one(f.date)+" to "+one(f.end):one(f.date);}
+function todayPT(){return new Intl.DateTimeFormat("en-CA",{timeZone:"America/Los_Angeles",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());}
+fetch("/api/flyers").then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(list){
+var today=todayPT();
+[].forEach.call(g.children,function(card){
+var s=card.getAttribute("data-slot");if(!s)return;
+var f=list.filter(function(x){return x.slot===s&&x.last>=today;})[0];if(!f)return;
+var src=f.preview||(f.pdf?"":f.file),dl=f.download||f.file,top=card.querySelector(".nofly"),body=card.querySelector(".body"),btn=body.querySelector(".btn");
+var when=document.createElement("p");when.className="when";when.textContent="Next: "+nice(f)+(f.where?" — "+f.where:"");
+body.insertBefore(when,body.querySelector("p:nth-of-type(2)")||btn);
+if(src){
+var b=document.createElement("button");b.type="button";b.className="evflyer";b.setAttribute("aria-label","View the flyer for "+f.title);
+var im=document.createElement("img");im.src=src;im.alt="Flyer for "+f.title;im.loading="lazy";b.appendChild(im);
+b.addEventListener("click",function(){lastFocus=b;lb.classList.remove("zoomed");lbImg.src=src;lbImg.alt=im.alt;document.getElementById("lbDl").href=dl;var o=document.getElementById("lbOpen");o.href=f.file;o.textContent=f.pdf?"Open PDF":"Open full size";lb.hidden=false;document.getElementById("lbX").focus();});
+top.replaceWith(b);
+btn.textContent="View the flyer";btn.removeAttribute("href");btn.setAttribute("role","button");btn.tabIndex=0;
+btn.addEventListener("click",function(e){e.preventDefault();b.click();});
+btn.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();b.click();}});
+}else{top.replaceWith(Object.assign(document.createElement("div"),{className:"nofly",textContent:"Special event"}));btn.textContent="Open the flyer (PDF)";btn.href=f.file;btn.target="_blank";btn.rel="noopener";}
+});
+}).catch(function(){});
+function closeLb(){lb.hidden=true;lb.classList.remove("zoomed");lbImg.title="Tap to zoom in";lbImg.removeAttribute("src");if(lastFocus)lastFocus.focus();}
+lbImg.addEventListener("click",function(){var z=lb.classList.toggle("zoomed");lbImg.title=z?"Tap to zoom out":"Tap to zoom in";if(z){lb.scrollTop=0;lb.scrollLeft=Math.max(0,(lbImg.offsetWidth-lb.clientWidth)/2);}});
+document.getElementById("lbX").addEventListener("click",closeLb);
+lb.addEventListener("click",function(e){if(e.target===lb)closeLb();});
+document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!lb.hidden)closeLb();});
 })();
 </script>
 <script>
