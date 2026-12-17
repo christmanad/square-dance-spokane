@@ -6,7 +6,7 @@
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
-    "run_worker_first": ["/clubs", "/clubs.html", "/learn", "/learn.html", "/calendar", "/calendar.html"]
+    "run_worker_first": ["/clubs", "/clubs.html", "/learn", "/learn.html", "/wda-calendar", "/wda-calendar.html", "/dances", "/dances.html", "/", "/index.html", "/faq", "/faq.html"]
   },
   "kv_namespaces": [
     { "binding": "FLYERS", "id": "324e0d35782d49b7aba64ee78e2a7b23" }
