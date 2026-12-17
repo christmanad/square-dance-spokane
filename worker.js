@@ -292,14 +292,53 @@ async function submitFlyer(request, env) {
 }
 
 /* ---------- email (through Resend) ---------- */
-async function sendEmail(env, subject, text) {
-  if (!env.RESEND_API_KEY || !env.NOTIFY_EMAIL) throw new Error("Email is not set up yet. Add the secrets RESEND_API_KEY and NOTIFY_EMAIL.");
+/* NOTIFY_EMAIL may hold up to three addresses, separated by commas */
+function notifyList(env) {
+  const seen = [];
+  String(env.NOTIFY_EMAIL || "").split(/[,;\s]+/).forEach((a) => {
+    a = a.trim();
+    if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(a) && seen.indexOf(a.toLowerCase()) < 0) seen.push(a.toLowerCase());
+  });
+  return seen.slice(0, 3);
+}
+async function sendEmail(env, subject, text, replyTo) {
+  const to = notifyList(env);
+  if (!env.RESEND_API_KEY || !to.length) throw new Error("Email is not set up yet. Add the secrets RESEND_API_KEY and NOTIFY_EMAIL.");
+  const msg = { from: "Spokane Council Website <onboarding@resend.dev>", to, subject, text };
+  if (replyTo) msg.reply_to = replyTo;
   const r = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { authorization: "Bearer " + env.RESEND_API_KEY, "content-type": "application/json" },
-    body: JSON.stringify({ from: "Spokane Council Website <onboarding@resend.dev>", to: [env.NOTIFY_EMAIL], subject, text }),
+    body: JSON.stringify(msg),
   });
   if (!r.ok) throw new Error("The email service said: " + (await r.text()).slice(0, 300));
+}
+
+/* the Contact page form: emailed to the Council addresses. If email is not working, the page falls back to its older route. */
+const CONTACT_TOPICS = ["General question", "Learn to dance", "Clubs or lessons", "Dances or calendar", "Website feedback"];
+async function submitContact(request, env) {
+  let d;
+  try { d = await request.json(); } catch (e) { return json({ error: "Could not read the form." }, 400); }
+  if (String(d._honey || "")) return json({ ok: true }); /* hidden trap field: only robots fill it in */
+  const clean = (v, n) => String(v || "").replace(/[\r\n]+/g, " ").trim().slice(0, n);
+  const first = clean(d.first, 60), last = clean(d.last, 60), email = clean(d.email, 120), phone = clean(d.phone, 40);
+  const topic = CONTACT_TOPICS.indexOf(d.topic) >= 0 ? d.topic : "General question";
+  const message = String(d.message || "").replace(/\r\n/g, "\n").trim().slice(0, 5000);
+  if (!first || !last || !message) return json({ error: "Please fill in your name, email and message." }, 400);
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ error: "Please check your email address." }, 400);
+  const ip = request.headers.get("cf-connecting-ip") || "unknown";
+  const key = "rlc:" + ip + ":" + Math.floor(Date.now() / 3600000);
+  const used = Number(await env.FLYERS.get(key)) || 0;
+  if (used >= 5) return json({ error: "That is a lot of messages from one device. Please try again in an hour." }, 429);
+  try {
+    await sendEmail(env, "Website message: " + topic + " (" + first + " " + last + ")",
+      "A message came in through the Contact page.\n\nFrom: " + first + " " + last + "\nEmail: " + email + "\nPhone: " + (phone || "(not given)") + "\nAbout: " + topic + "\n\n" + message + "\n\n---\nPress Reply to answer " + first + " directly.", email);
+  } catch (e) {
+    console.error("Contact form email failed: " + e.message);
+    return json({ error: "email-unavailable" }, 503);
+  }
+  await env.FLYERS.put(key, String(used + 1), { expirationTtl: 3600 });
+  return json({ ok: true });
 }
 
 function adminLink(env) { return String(env.SITE_URL || SITE_FALLBACK).replace(/\/+$/, "") + "/admin"; }
@@ -1476,6 +1515,7 @@ export default {
       return json({ turnstile: env.TURNSTILE_SECRET && env.TURNSTILE_SITEKEY ? env.TURNSTILE_SITEKEY : "" }, 200, { "cache-control": "no-store" });
     }
     if (path === "/api/submit" && request.method === "POST") return submitFlyer(request, env);
+    if (path === "/api/contact" && request.method === "POST") return submitContact(request, env);
 
     if (path === "/api/admin/me" && request.method === "GET") {
       const bad = await checkAuth(request, env); if (bad) return bad;
