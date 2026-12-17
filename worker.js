@@ -355,7 +355,7 @@ const HALLS = [
 ];
 const KINDS = [["square", "Square"], ["round", "Round"], ["line", "Line"], ["clog", "Clogging"]];
 /* The clubs as they were when this feature was built. Used once, to fill an empty table. */
-const SEED_LESSONS = [{"club":"diamond-squares","dow":0,"starts":"from Jan 4","time":"7–9 pm","cls":"Round dance basics","hall":"wdc","other":"","cost":"$7 / lesson","deal":""},{"club":"wild-rose-ramblers","dow":1,"starts":"from Jan 5","time":"6:30–8:30 pm","cls":"Beginner / refresher square dance","hall":"nsdc","other":"","cost":"$5 / lesson","deal":""},{"club":"hoodoo-valley-hoedowners","dow":1,"starts":"from Jan 5","time":"","cls":"Beginning square dance","hall":"sph","other":"","cost":"Ask the club","deal":""},{"club":"model-t-squares","dow":2,"starts":"from Jan 13","time":"7–8:30 pm","cls":"Beginning square dance (Plus class at 6 pm for strong Mainstream dancers)","hall":"nsdc","other":"","cost":"$5 / lesson","deal":""},{"club":"star-shooters","dow":2,"starts":"from Jan 20","time":"7–8:30 pm","cls":"Beginning square dance","hall":"wdc","other":"","cost":"Ask the club","deal":""},{"club":"valley-cross-trailers","dow":3,"starts":"from Jan 7","time":"7–8:30 pm","cls":"Beginning square dance","hall":"wdc","other":"","cost":"$7 per person per lesson or $70 for 12 weeks","deal":"First lesson is free"},{"club":"coeurly-qs","dow":3,"starts":"January","time":"6:30–8 pm","cls":"Beginning Mainstream square dance","hall":"hfc","other":"","cost":"$5 / lesson","deal":""}];
+const SEED_LESSONS = [{"club":"diamond-squares","dow":0,"starts":"from Jan 4","time":"7–9 pm","cls":"Round dance basics","hall":"wdc","other":"","cost":"$7 / lesson","deal":""},{"club":"wild-rose-ramblers","dow":1,"starts":"from Jan 5","time":"6:30–8:30 pm","cls":"Beginner / refresher square dance","hall":"nsdc","other":"","cost":"$5 / lesson","deal":""},{"club":"hoodoo-valley-hoedowners","dow":1,"starts":"from Jan 5","time":"","cls":"Beginning square dance","hall":"sph","other":"","cost":"Ask the club","deal":""},{"club":"model-t-squares","dow":2,"starts":"from Jan 13","time":"7–8:30 pm","cls":"Beginning square dance. Plus class at 6 pm, also from Jan 13, for strong Mainstream dancers","hall":"nsdc","other":"","cost":"$5 / lesson","deal":""},{"club":"star-shooters","dow":2,"starts":"from Jan 20","time":"7–8:30 pm","cls":"Beginning square dance","hall":"wdc","other":"","cost":"Ask the club","deal":""},{"club":"valley-cross-trailers","dow":3,"starts":"from Jan 7","time":"7–8:30 pm","cls":"Beginning square dance","hall":"wdc","other":"","cost":"$7 per person per lesson or $70 for 12 weeks","deal":"First lesson is free"},{"club":"coeurly-qs","dow":3,"starts":"January","time":"6:30–8 pm","cls":"Beginning Mainstream square dance","hall":"hfc","other":"","cost":"$5 / lesson","deal":""}];
 const SEED = [{"id":"coeurly-qs","name":"Coeurly Qs","kind":"square","style":"Mainstream squares","sched":"1st Saturday","halls":["hfc"],"other":"","site":""},{"id":"wild-rose-ramblers","name":"Wild Rose Ramblers","kind":"square","style":"Square dance","sched":"1st Saturday","halls":["nsdc"],"other":"","site":"https://wildroseramblers.org/"},{"id":"diamond-squares","name":"Diamond Squares","kind":"square","style":"Mainstream squares","sched":"2nd Saturday","halls":["wdc"],"other":"","site":""},{"id":"model-t-squares","name":"Model T Squares","kind":"square","style":"Mainstream squares","sched":"3rd Saturday","halls":["nsdc"],"other":"","site":""},{"id":"star-shooters","name":"Star Shooters","kind":"square","style":"Mainstream squares","sched":"4th Saturday","halls":["wdc"],"other":"","site":""},{"id":"valley-cross-trailers","name":"Valley Cross Trailers","kind":"square","style":"Plus (3rd Fri) and Mainstream (4th Fri)","sched":"Fridays","halls":["wdc"],"other":"","site":""},{"id":"octoplus","name":"Octoplus","kind":"square","style":"Plus Squares DBD Workshop/Dance","sched":"Tuesdays, year-round","halls":["esg"],"other":"","site":""},{"id":"hoodoo-valley-hoedowners","name":"Hoodoo Valley Hoedowners","kind":"square","style":"Mainstream squares","sched":"Dates vary, contact club","halls":["sph"],"other":"","site":""},{"id":"twin-city-twirlers","name":"Twin City Twirlers","kind":"square round","style":"Mainstream squares and rounds","sched":"1st & 3rd Saturdays","halls":["twc"],"other":"","site":"http://www.twincitytwirlers.com/"},{"id":"roundup-workshop","name":"Roundup Workshop","kind":"round","style":"Round dance","sched":"Tuesdays","halls":["wdc"],"other":"","site":""},{"id":"spokane-carousels","name":"Spokane Carousels","kind":"round","style":"Round dance","sched":"First three Thursdays","halls":["esg"],"other":"","site":""},{"id":"wag-arounds","name":"Wag Arounds","kind":"round","style":"Round dance, Phases 2–5","sched":"1st Sunday and 2nd Friday","halls":["wdc"],"other":"","site":""},{"id":"jamm-country-line-dancers","name":"JAMM Country Line Dancers","kind":"line","style":"Western line dancing","sched":"Mon, Tue and Fri","halls":["nsdc","wdc"],"other":"","site":"https://www.jammcountrylinedancing.com/"},{"id":"heart-beats","name":"Heart Beats","kind":"clog","style":"Clogging","sched":"Wednesday mornings","halls":[],"other":"Deer Park, WA","site":""}];
 
 const CLUB_COLS = "id, name, kind, style, sched, halls, other, site, phone, email, note, token, pos, updated, by, lemail, lsalt, lhash, lmust, llast";
@@ -468,7 +468,7 @@ function dirLink(q, text, cls, title) {
 }
 /* a hall's name is a link to its directions, except the Western Dance Center, whose name goes to the WDA calendar (its address still links to directions) */
 function hallNameLink(h) {
-  if (h.id === "wdc") return '<a href="calendar.html" title="See the Western Dance Association calendar">' + hesc(h.name) + '<span class="sr"> (WDA calendar)</span></a>';
+  if (h.id === "wdc") return '<a href="wda-calendar.html" title="See the Western Dance Association calendar">' + hesc(h.name) + '<span class="sr"> (WDA calendar)</span></a>';
   return dirLink(hallQuery(h), h.name, "", "Get directions to " + h.name);
 }
 function hallQuery(h) { return h.name + ", " + h.street + ", " + h.city; }
@@ -598,6 +598,46 @@ async function learnPage(request, env) {
   if (!asset.ok) return asset;
   let html = await asset.text();
   try { html = fillLearnPage(html, await listLessons(env), await listClubs(env)); } catch (e) { console.error("Learn page: showing the saved copy. " + e.message); }
+  return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache" } });
+}
+
+/* ---- Home and FAQ pages: the start month of the next lessons and the club count come from the saved lessons and clubs,
+   so they stay right without editing the page. If anything goes wrong, the page keeps the words saved in its file. ---- */
+const MON3 = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+const MON_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+function nextStartLabel(lessons, today) {
+  const t = Date.parse(today + "T00:00:00Z"), y0 = +today.slice(0, 4);
+  let best = null;
+  for (const l of lessons || []) {
+    const s = String((l && l.starts) || "");
+    const m = s.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s*(\d{1,2})?\b/i);
+    if (!m) continue;
+    const mi = MON3.indexOf(m[1].toLowerCase()), yr = s.match(/\b(20\d\d)\b/), day = m[2] ? +m[2] : 1;
+    let y = yr ? +yr[1] : y0;
+    const last = (yy) => (m[2] ? Date.UTC(yy, mi, day) : Date.UTC(yy, mi + 1, 0));
+    if (!yr && last(y) < t - 150 * 864e5) y++;
+    if (last(y) < t) continue;
+    const d = Date.UTC(y, mi, day);
+    if (!best || d < best.d) best = { d: d, mi: mi, y: y };
+  }
+  return best ? MON_NAMES[best.mi] + " " + best.y : "";
+}
+function fillHomeFaq(html, lessons, clubs, today) {
+  const when = nextStartLabel(lessons, today);
+  const put = (tag, text) => { html = html.replace(new RegExp("(<!--" + tag + "-->)[\\s\\S]*?(<!--/" + tag + "-->)"), (m, a, b) => a + text + b); };
+  put("NEXTL", when ? "Next lessons begin in " + when : "New lessons start each fall and winter");
+  put("NEXTL2", when ? "Lessons start in " + when : "Lessons start each fall and winter");
+  put("NEXTL3", when ? "The current classes start in " + when + "." : "");
+  const nClubs = (clubs || []).length;
+  if (nClubs) html = html.replace(/<b data-to="\d+" id="statClubs">\d+<\/b>/, '<b data-to="' + nClubs + '" id="statClubs">' + nClubs + "</b>");
+  html = html.replace(/<b data-to="\d+" id="statHalls">\d+<\/b>/, '<b data-to="' + HALLS.length + '" id="statHalls">' + HALLS.length + "</b>");
+  return html;
+}
+async function homeFaqPage(request, env, p) {
+  const asset = await getAsset(request, env, p);
+  if (!asset.ok) return asset;
+  let html = await asset.text();
+  try { html = fillHomeFaq(html, await listLessons(env), await listClubs(env), todayPacific()); } catch (e) { console.error("Home/FAQ page: showing the saved copy. " + e.message); }
   return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache" } });
 }
 
@@ -777,7 +817,7 @@ function renderUpcoming(data, today) {
   }).join("");
 }
 async function calendarPage(request, env) {
-  const asset = await getAsset(request, env, "/calendar");
+  const asset = await getAsset(request, env, "/wda-calendar");
   if (!asset.ok) return asset;
   let html = await asset.text();
   try { const d = await getWda(env); html = html.replace(/(<!--UPCOMING-START-->)[\s\S]*?(<!--UPCOMING-END-->)/, (m, a, b) => a + renderUpcoming(d, wToday()) + b); }
@@ -1412,8 +1452,11 @@ export default {
       return new Response(page, { headers: { "content-type": "text/html; charset=utf-8", "x-robots-tag": "noindex, nofollow", "cache-control": "no-store", "referrer-policy": "no-referrer" } });
     }
     if ((path === "/clubs" || path === "/clubs.html") && (request.method === "GET" || request.method === "HEAD")) return clubsPage(request, env);
+    if ((path === "/" || path === "/index.html") && (request.method === "GET" || request.method === "HEAD")) return homeFaqPage(request, env, "/");
+    if ((path === "/faq" || path === "/faq.html") && (request.method === "GET" || request.method === "HEAD")) return homeFaqPage(request, env, "/faq");
     if ((path === "/learn" || path === "/learn.html") && (request.method === "GET" || request.method === "HEAD")) return learnPage(request, env);
-    if ((path === "/calendar" || path === "/calendar.html") && (request.method === "GET" || request.method === "HEAD")) return calendarPage(request, env);
+    if ((path === "/wda-calendar" || path === "/wda-calendar.html") && (request.method === "GET" || request.method === "HEAD")) return calendarPage(request, env);
+    if ((path === "/dances" || path === "/dances.html") && (request.method === "GET" || request.method === "HEAD")) return Response.redirect(new URL("/calendar", url).toString(), 301);
     if (path === "/api/calendar" && request.method === "GET") {
       try { return await calendarApi(request, env, url); } catch (e) { return json({ error: "The calendar is not available right now.", detail: String(e && e.message || e).slice(0, 200) }, 503, { "cache-control": "no-store" }); }
     }
