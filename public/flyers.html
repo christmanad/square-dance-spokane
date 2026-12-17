@@ -200,6 +200,7 @@ footer.foot{padding:44px 0 30px}
 .smsg{margin-top:16px;padding:12px 14px;border-radius:12px;font-weight:700}
 .smsg.ok{background:#e3f7ea;color:#0d5a2a}.smsg.err{background:#fde8ec;color:#8a1030}
 #submit h2{font-size:clamp(1.5rem,4vw,2rem);margin:0 0 8px}
+.privnote{margin:18px 0 0;font-size:.92rem;line-height:1.5;color:var(--muted,#5b5266);max-width:60ch}
 </style>
 <link rel="stylesheet" href="theme.css">
 </head>
@@ -249,6 +250,7 @@ footer.foot{padding:44px 0 30px}
 <textarea id="s_note" name="note" rows="3" maxlength="300"></textarea>
 <div class="hp" aria-hidden="true"><label>Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label></div>
 <div id="ts" class="ts"></div>
+<p class="privnote">Privacy: your name and email are used only so the Council can reach you about this flyer. Only Council volunteers can see them, we never share them, and they are deleted once the event is over. The flyer itself is shown on this website after it is approved.</p>
 <p style="margin:20px 0 0"><button class="sbtn" id="s_go" type="submit">Send flyer</button></p>
 <div class="smsg" id="s_msg" role="status" hidden></div>
 </form>
