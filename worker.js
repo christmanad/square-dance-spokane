@@ -79,6 +79,7 @@ let pwReady = null;
 async function pwTable(env) {
   if (pwReady !== env.DB) {
     await env.DB.prepare("CREATE TABLE IF NOT EXISTS admin_pw (name TEXT PRIMARY KEY, salt TEXT NOT NULL, hash TEXT NOT NULL, changed TEXT NOT NULL)").run();
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS admin_seen (name TEXT PRIMARY KEY, at TEXT NOT NULL)").run();
     pwReady = env.DB;
   }
   return env.DB;
@@ -1436,7 +1437,14 @@ export default {
     if (path === "/api/admin/me" && request.method === "GET") {
       const bad = await checkAuth(request, env); if (bad) return bad;
       const own = await ownPasswords(env);
-      return json({ name: whoIs(request), main: whoIs(request) === MAIN, people: adminPeople(env).map((p) => ({ name: p.name, main: p.main, own: !p.main && !!own[p.name] })) }, 200, { "cache-control": "no-store" });
+      /* note when each person last opened the admin page (the time shown is the visit BEFORE this one) */
+      const seen = {};
+      try {
+        const D = await pwTable(env);
+        ((await D.prepare("SELECT name, at FROM admin_seen").all()).results || []).forEach((r) => { seen[r.name] = r.at; });
+        await D.prepare("INSERT INTO admin_seen (name, at) VALUES (?, ?) ON CONFLICT(name) DO UPDATE SET at = excluded.at").bind(whoIs(request), new Date().toISOString()).run();
+      } catch (e) { /* the list still works without it */ }
+      return json({ name: whoIs(request), main: whoIs(request) === MAIN, people: adminPeople(env).map((p) => ({ name: p.name, main: p.main, own: !p.main && !!own[p.name], last: seen[p.name] || "" })) }, 200, { "cache-control": "no-store" });
     }
     if (path === "/api/admin/password" && request.method === "POST") {
       const bad = await checkAuth(request, env); if (bad) return bad;
@@ -1520,7 +1528,7 @@ ${FONTS_LINK}
 html{scroll-behavior:smooth}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 .card{scroll-margin-top:76px}
-#clubsList .item .t span{display:block}
+#clubsList .item .t span,#pwPeople .item .t span{display:block}
 nav.tabs{position:sticky;top:0;z-index:20;display:flex;gap:8px;overflow-x:auto;white-space:nowrap;margin:-26px -18px 18px;padding:10px 18px;background:var(--bg);border-bottom:2px solid var(--rule);-webkit-overflow-scrolling:touch}
 nav.tabs a{flex:none;font:700 1rem var(--caps);letter-spacing:.04em;color:var(--ink);text-decoration:none;background:var(--surface);border:2px solid var(--rule);border-radius:2px;padding:6px 14px 5px;box-shadow:3px 3px 0 var(--rule)}
 nav.tabs a:hover{background:var(--wash)}
@@ -1672,12 +1680,13 @@ setPend();
 Array.prototype.forEach.call($("pend").querySelectorAll("img[data-src]"),function(im){blobUrl(im.getAttribute("data-src")).then(function(u){im.src=u;}).catch(function(){});});
 });
 }
+function when(iso){var d=new Date(iso);return isNaN(d)?"":d.toLocaleString("en-US",{weekday:"short",month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"});}
 function loadMe(){
 return api("/api/admin/me").then(function(d){
 $("who").hidden=false;$("who").textContent="Signed in as "+d.name+". People with a login: "+d.people.map(function(p){return p.name;}).join(", ")+".";
 $("pwMine").hidden=d.main;$("pwMain").hidden=!d.main;
 $("pwPeople").innerHTML=d.main?d.people.filter(function(p){return !p.main;}).map(function(p){
-return '<div class="item"><div class="t"><b>'+esc(p.name)+'</b><span>'+(p.own?'Chose their own password':'Using the password you gave them')+'</span></div>'+(p.own?'<button class="light small" type="button" data-reset="'+esc(p.name)+'">Reset</button>':'')+'</div>';
+return '<div class="item"><div class="t"><b>'+esc(p.name)+'</b><span>'+(p.own?'Chose their own password':'Using the password you gave them')+'</span><span>'+(p.last?'Last signed in: '+when(p.last):'Has not signed in since sign-ins started being recorded')+'</span></div>'+(p.own?'<button class="light small" type="button" data-reset="'+esc(p.name)+'">Reset</button>':'')+'</div>';
 }).join("")||'<p class="hint">No one else has a login yet.</p>':"";
 }).catch(function(){});
 }
@@ -1700,7 +1709,7 @@ function loadClubs(){
 return api("/api/admin/clubs").then(function(list){
 CL=list;
 $("clubsList").innerHTML=list.length?list.map(function(c){
-var st=c.login?(c.hasPw?(c.must?'Login set up, not signed in yet':(c.last?'Last signed in '+nice(c.last.slice(0,10)):'Login set up')):'No login'):'No login yet';
+var st=c.login?(c.hasPw?(c.must?'Login set up, not signed in yet':(c.last?'Last signed in '+when(c.last):'Login set up')):'No login'):'No login yet';
 return '<div class="item"><div class="t"><b>'+esc(c.name)+'</b><span>'+esc(c.style)+(c.sched?' &middot; '+esc(c.sched):'')+(c.updated?' &middot; changed '+nice(c.updated.slice(0,10))+(c.by?' by '+esc(c.by):''):'')+'</span><span>'+esc(st)+(c.login?' &middot; '+esc(c.login):'')+'</span></div><a class="clubedit" href="/club-edit?id='+encodeURIComponent(c.id)+'">Edit</a></div>';
 }).join(""):'<p class="hint">No clubs yet.</p>';
 });
