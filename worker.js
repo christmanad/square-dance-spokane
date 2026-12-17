@@ -390,7 +390,7 @@ const HALLS = [
   { id: "esg", short: "Spokane Valley", name: "East Spokane Grange", street: "1621 N Park Rd", city: "Spokane Valley, WA 99212" },
   { id: "hfc", short: "Coeur d\u2019Alene", name: "Harding Family Center", street: "411 N 15th St", city: "Coeur d’Alene, ID 83814" },
   { id: "sph", short: "Sandpoint, ID", name: "Sandpoint Community Hall", street: "204 S 1st Ave", city: "Sandpoint, ID" },
-  { id: "twc", short: "Clarkston, WA", name: "Twin City Square & Round Dance Center", street: "2130 5th Ave", city: "Clarkston, WA 99403" },
+  { id: "twc", short: "Clarkston, WA", name: "Twin City Square & Round Dance Center", street: "2130 5th Ave", city: "Clarkston, WA 99403", own: "twin-city-twirlers" },
 ];
 const KINDS = [["square", "Square"], ["round", "Round"], ["line", "Line"], ["clog", "Clogging"]];
 /* The clubs as they were when this feature was built. Used once, to fill an empty table. */
@@ -505,8 +505,9 @@ const NEW_TAB_DIR = '<span class="sr"> (directions, opens in a new tab)</span>';
 function dirLink(q, text, cls, title) {
   return '<a ' + (cls ? 'class="' + cls + '" ' : "") + 'href="' + dirUrl(q) + '" target="_blank" rel="noopener"' + (title ? ' title="' + hesc(title) + '"' : "") + ">" + hesc(text) + NEW_TAB_DIR + "</a>";
 }
-/* a hall's name is a link to its directions, except the Western Dance Center, whose name goes to the WDA calendar (its address still links to directions) */
-function hallNameLink(h) {
+/* a hall's name is a link to its directions, except a hall owned by a club (Twin City) goes to that club's website, and except the Western Dance Center, whose name goes to the WDA calendar (its address still links to directions) */
+function hallNameLink(h, ownerSite) {
+  if (ownerSite) return '<a href="' + hesc(ownerSite) + '" target="_blank" rel="noopener" title="Visit the club website">' + hesc(h.name) + '<span class="sr"> (club website, opens in a new tab)</span></a>';
   if (h.id === "wdc") return '<a href="wda-calendar.html" title="See the Western Dance Association calendar">' + hesc(h.name) + '<span class="sr"> (WDA calendar)</span></a>';
   return dirLink(hallQuery(h), h.name, "", "Get directions to " + h.name);
 }
@@ -521,13 +522,14 @@ function telHref(p) {
 function renderClubs(clubs) {
   const byId = {};
   HALLS.forEach((h) => { byId[h.id] = h; });
+  const ownerSite = (h) => { const o = h.own && clubs.find((c) => c.id === h.own); return o && o.site ? o.site : ""; };
   let cards = "";
   clubs.forEach((c) => {
     const hs = c.halls.filter((id) => byId[id]);
     let where = "";
     hs.forEach((id) => {
       const h = byId[id];
-      where += '<span class="hall">' + hallNameLink(h) +
+      where += '<span class="hall">' + hallNameLink(h, ownerSite(h)) +
         '<span class="addr">' + dirLink(hallQuery(h), h.street + ", " + h.city, "addrlink") + "</span></span>";
     });
     if (c.other) where += '<span class="hall">' + dirLink(c.other, c.other, "", "Get directions to " + c.other) + "</span>";
@@ -546,7 +548,7 @@ function renderClubs(clubs) {
   let halls = "";
   HALLS.forEach((h) => {
     const here = clubs.filter((c) => c.halls.indexOf(h.id) > -1);
-    halls += "<li><h3>" + hallNameLink(h) + '</h3><p class="addr">' + dirLink(hallQuery(h), h.street + ", " + h.city, "addrlink") + "</p>" +
+    halls += "<li><h3>" + hallNameLink(h, ownerSite(h)) + '</h3><p class="addr">' + dirLink(hallQuery(h), h.street + ", " + h.city, "addrlink") + "</p>" +
       (here.length ? '<p class="hclubs"><span class="lbl">Clubs</span> ' + here.map((c) => c.site ? '<a href="' + hesc(c.site) + '" target="_blank" rel="noopener">' + hesc(c.name) + '<span class="sr"> (website, opens in a new tab)</span></a>' : '<a href="#club-' + hesc(c.id) + '">' + hesc(c.name) + "</a>").join(" &middot; ") + "</p>" : "") + "</li>\n";
   });
   return { cards: "\n" + cards, halls: "\n" + halls, count: clubs.length };
