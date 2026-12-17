@@ -1595,7 +1595,14 @@ export default {
     }
     if (path.indexOf("/api/") === 0) return json({ error: "Not found" }, 404);
 
-    return env.ASSETS.fetch(request);
+    /* everything else is a page or picture from the site files; an unknown address gets the friendly "page not found" page */
+    const asset = await env.ASSETS.fetch(request);
+    if (asset.status !== 404 || (request.method !== "GET" && request.method !== "HEAD")) return asset;
+    try {
+      const nf = await getAsset(request, env, "/404");
+      if (nf.ok) return new Response(request.method === "HEAD" ? null : nf.body, { status: 404, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache" } });
+    } catch (e) { console.error("Not-found page: " + e.message); }
+    return asset;
   },
 
   async scheduled(event, env, ctx) {
