@@ -149,7 +149,7 @@ details.faq .ans{padding:0 16px 14px;color:var(--muted)}details.faq .ans p{margi
 .menubtn{display:none;align-items:center;gap:8px;font:inherit;font-weight:800;font-size:1.05rem;color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:12px;padding:8px 12px;min-height:48px;cursor:pointer;flex:none}
 .menubtn .xx{display:none}.menubtn[aria-expanded="true"] .bars{display:none}.menubtn[aria-expanded="true"] .xx{display:block}
 .menubtn:focus-visible{outline:3px solid var(--gold)}
-@media (max-width:760px){
+@media (max-width:1300px){
 .nav .wrap{flex-wrap:nowrap;gap:10px}
 .brand{min-width:0;flex:1 1 auto}.brand span{font-size:.88rem;max-width:none}
 .menubtn{display:inline-flex}
@@ -166,7 +166,6 @@ iframe,img{max-width:100%}
 .stat b{font-family:Fredoka,Nunito,system-ui,sans-serif;font-size:clamp(2.4rem,6vw,3.4rem);line-height:1;color:var(--red)}
 .stat span{font-size:1.1rem;font-weight:700;color:var(--ink);max-width:16em;line-height:1.3}
 .stat span small{display:block;font-size:.95rem;font-weight:400;color:var(--muted)}
-@media (min-width:761px) and (max-width:1000px){.nav nav{gap:2px 10px}.nav nav a{font-size:.86rem;padding:6px 2px}.brand span{font-size:.88rem;max-width:11em}}
 @keyframes logoIn{from{opacity:0;transform:translateY(18px) scale(.94)}to{opacity:1;transform:none}}
 @keyframes logoFloat{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-8px) rotate(.6deg)}}
 @keyframes statIn{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
@@ -182,8 +181,7 @@ iframe,img{max-width:100%}
 .sr{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 .nav nav a.ext::after{content:"\2197";font-size:.8em;margin-left:3px}
 .nav nav a[aria-current="page"]{color:var(--red);box-shadow:inset 0 -3px 0 var(--red)}
-@media (max-width:760px){.nav nav a[aria-current="page"]{background:var(--bg);box-shadow:inset 6px 0 0 var(--red);padding-left:18px;border-radius:8px}}
-@media (min-width:761px) and (max-width:1120px){.nav nav{gap:2px 8px}.nav nav a{font-size:.84rem;padding:6px 2px}.brand span{font-size:.84rem;max-width:9.5em}}
+@media (max-width:1300px){.nav nav a[aria-current="page"]{background:var(--bg);box-shadow:inset 6px 0 0 var(--red);padding-left:18px;border-radius:8px}}
 footer.foot{padding:44px 0 30px}
 .foothero{text-align:center;padding-bottom:26px;border-bottom:1px solid rgba(255,255,255,.22)}
 .footlogo{background:#fff;border-radius:14px;padding:6px;height:92px;width:auto;max-width:100%}
@@ -358,7 +356,7 @@ b.addEventListener("click",function(e){e.stopPropagation();set(!n.classList.cont
 n.addEventListener("click",function(e){if(e.target.closest("a"))set(false);});
 document.addEventListener("click",function(e){if(!n.contains(e.target))set(false);});
 document.addEventListener("keydown",function(e){if(e.key==="Escape"&&n.classList.contains("open")){set(false);b.focus();}});
-window.addEventListener("resize",function(){if(window.innerWidth>760)set(false);});
+window.addEventListener("resize",function(){if(window.innerWidth>1300)set(false);});
 })();
 </script>
 <script>
