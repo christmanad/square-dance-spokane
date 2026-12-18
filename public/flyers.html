@@ -155,6 +155,8 @@ footer.foot{padding:44px 0 30px}
 .fcard{background:var(--surface);border:2px solid var(--line);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 8px 22px -12px rgba(74,31,176,.35);transition:transform .2s,box-shadow .2s}
 .fcard:hover{transform:translateY(-3px);box-shadow:0 14px 28px -12px rgba(74,31,176,.45)}
 .fthumb{display:block;position:relative;aspect-ratio:4/5;background:var(--wash,var(--bg));border:0;padding:0;width:100%;cursor:zoom-in;overflow:hidden}
+.fthumb.pdfpv{cursor:pointer;text-decoration:none}
+.pdfbadge{position:absolute;left:8px;bottom:8px;background:var(--rule);color:var(--bg);font-weight:800;font-size:.78rem;letter-spacing:.06em;padding:4px 10px;border-radius:2px}
 .fthumb img{width:100%;height:100%;object-fit:contain;object-position:center;display:block;image-rendering:auto}
 .fthumb.pdf{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;background:linear-gradient(135deg,var(--hero1),var(--hero2));color:#fff;text-decoration:none;cursor:pointer;font-family:Fredoka,Nunito,system-ui,sans-serif;font-weight:600;font-size:1.2rem}
 .fthumb.pdf span{padding:0 18px;text-align:center;line-height:1.3}
@@ -215,7 +217,7 @@ html .fbody .fdl{gap:6px}
 <main id="top">
 <section id="flyerpage"><div class="wrap">
 <h1>Flyers</h1>
-<p class="lead">Flyers for dances, lessons and special events around Spokane. Tap a flyer to see it full size. Dates can change, so confirm with the host before you go.</p>
+<p class="lead">Flyers for dances, lessons and special events around Spokane. Tap a flyer to see it full size. PDF flyers open in a new tab. Dates can change, so confirm with the host before you go.</p>
 <div class="fchips" id="fChips" role="group" aria-label="Filter flyers" hidden></div>
 <div class="fgrid" id="fGrid"></div>
 <div class="fempty" id="fEmpty" hidden>
@@ -314,7 +316,9 @@ function card(f){
 var el=document.createElement("article");el.className="fcard";
 var src=f.preview||((f.pdf===undefined?isImg(f.file):!f.pdf)?f.file:"");
 var dl=f.download||f.file;
-var thumb=src
+var thumb=(f.pdf&&src)
+?'<a class="fthumb pdfpv" href="'+esc(f.file)+'" target="_blank" rel="noopener" aria-label="Open the PDF flyer in a new tab: '+esc(f.title)+'"><img src="'+esc(src)+'" alt="Flyer for '+esc(f.title)+' (first page)" loading="lazy"><span class="pdfbadge">PDF &middot; opens in a new tab</span></a>'
+:src
 ?'<button type="button" class="fthumb" data-file="'+esc(src)+'" data-open="'+esc(f.file)+'" data-dl="'+esc(dl)+'" data-pdf="'+(f.pdf?"1":"")+'" data-title="'+esc(f.title)+'" aria-label="View flyer: '+esc(f.title)+'"><img src="'+esc(src)+'" alt="Flyer for '+esc(f.title)+'" loading="lazy"></button>'
 :'<a class="fthumb pdf" href="'+esc(f.file)+'" target="_blank" rel="noopener"><span>'+esc(f.title)+'</span><small>Open PDF</small></a>';
 el.innerHTML=thumb+'<div class="fbody">'+(f.type?'<span class="ftype">'+esc(f.type)+'</span>':'')+'<h3>'+esc(f.title)+'</h3>'+(f.when?'<p class="fwhen">'+esc(f.when)+'</p>':'')+(f.where?'<p>'+esc(f.where)+'</p>':'')+(f.club?'<p class="fby">Hosted by '+esc(f.club)+'</p>':'')+'<p class="fdl">'+(f.pdf?'<a href="'+esc(f.file)+'" target="_blank" rel="noopener">Open PDF</a>':'<a href="'+esc(f.file)+'" target="_blank" rel="noopener">View full size</a>')+'<a href="'+esc(dl)+'" download>Download</a></p></div>';
