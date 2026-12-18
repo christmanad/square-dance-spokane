@@ -51,9 +51,8 @@ header.nav::after{content:"";display:block;height:6px;border-top:3px solid var(-
 .nav nav a:hover{color:var(--red);box-shadow:none;border-bottom-color:var(--wash2)}
 .nav nav a[aria-current="page"]{color:var(--red);box-shadow:none;border-bottom:3px double var(--red)}
 .menubtn{border-radius:2px;border:2px solid var(--rule);background:var(--surface);color:var(--ink);font-family:var(--caps);letter-spacing:.06em}
-@media (min-width:761px) and (max-width:1120px){.nav nav a{font-size:.9rem;letter-spacing:.02em}}
 @media (min-width:1121px){.nav .wrap{max-width:1380px}.nav nav{gap:2px 14px}.nav nav a{font-size:1.02rem}}
-@media (max-width:760px){
+@media (max-width:1300px){
  .nav nav{background:var(--surface);border-bottom:3px double var(--rule);box-shadow:0 14px 28px rgba(38,17,47,.25)}
  .nav nav a{font-size:1.45rem;font-weight:700;border-bottom:1px solid var(--line);padding:16px 4px}
  .nav nav a[aria-current="page"]{background:var(--wash);box-shadow:inset 6px 0 0 var(--red);border-radius:0;padding-left:18px;border-bottom:1px solid var(--line)}
