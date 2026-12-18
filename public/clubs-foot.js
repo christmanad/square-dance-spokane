@@ -6,6 +6,7 @@
   fetch("/api/clubs").then(function (r) { return r.ok ? r.json() : []; }).then(function (list) {
     var items = (list || []).filter(function (c) { return c.site; });
     if (!items.length) return;
+    items.sort(function (a, b) { return String(a.name).replace(/^the\s+/i, "").localeCompare(String(b.name).replace(/^the\s+/i, ""), "en", { sensitivity: "base" }); });
     ul.textContent = "";
     items.forEach(function (c) {
       var li = document.createElement("li"), a = document.createElement("a"), sr = document.createElement("span");
