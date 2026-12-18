@@ -240,6 +240,7 @@ footer a{color:var(--lilac)}
 .footorg,.footcol h2{font-family:var(--caps);font-weight:700;letter-spacing:.12em;color:var(--lilac);text-transform:none;font-size:1rem}
 .foothero{border-bottom:1px solid rgba(217,196,240,.35)}
 .footbase{border-top:1px solid rgba(217,196,240,.35);color:var(--deeptext)}
+.footbase .copy{display:inline-block;margin-top:8px}
 .footcol a{color:#fff;font-size:1.08rem}
 .footcol a:hover,.footcol a:focus-visible{color:var(--lilac)}
 .footabout p{font-size:1.08rem}
