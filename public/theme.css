@@ -275,3 +275,5 @@ main>section:last-of-type{padding-bottom:84px}
 /* ---------- quiet motion ---------- */
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}.btn,.send,.sbtn{transition:none}}
 @media print{header.nav,.skyline,footer.foot::before{display:none}}
+/* ten menu items: keep the menu on one line on small tablets */
+@media (min-width:761px) and (max-width:900px){html .nav nav{gap:2px 5px}html .nav nav a{font-size:.74rem;letter-spacing:0;padding:6px 1px}}
