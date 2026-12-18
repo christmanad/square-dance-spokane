@@ -148,6 +148,12 @@ footer.foot{padding:44px 0 30px}
 
 
 /* Flyers page */
+
+.totop{position:fixed;right:16px;bottom:16px;z-index:60;font:700 1.05rem var(--caps,inherit);letter-spacing:.05em;background:var(--red);color:var(--red-ink);border:2px solid var(--rule);border-radius:2px;padding:10px 16px 9px;box-shadow:4px 4px 0 var(--rule);cursor:pointer;min-height:48px}
+.totop:hover{transform:translate(2px,2px);box-shadow:2px 2px 0 var(--rule)}
+.totop:focus-visible{outline:3px solid var(--gold)}
+.totop[hidden]{display:none}
+@media print{.totop{display:none}}
 .fchips{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0 4px}
 .fchips button{font:inherit;font-weight:800;font-size:.95rem;padding:8px 18px;border-radius:999px;border:2px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
 .fchips button[aria-pressed="true"]{background:var(--red);border-color:var(--red);color:var(--red-ink)}
@@ -257,6 +263,7 @@ html .fbody .fdl{gap:6px}
 <div class="smsg" id="s_msg" role="status" hidden></div>
 </form>
 </div></section>
+<button type="button" class="totop" id="toTop" aria-label="Back to the top of the page" hidden><span aria-hidden="true">&uarr;</span> Top</button>
 <div class="lb" id="lb" hidden role="dialog" aria-modal="true" aria-label="Flyer">
 <button type="button" class="lbx" id="lbX" aria-label="Close">&times;</button>
 <img id="lbImg" alt="" title="Tap to zoom in">
@@ -422,6 +429,12 @@ say("Thank you! Your flyer was sent to the Council. A volunteer will look it ove
 }
 })();
 </script>
+<script>(function(){var t=document.getElementById("toTop"),lb=document.getElementById("lb");if(!t)return;
+function upd(){t.hidden=!((window.pageYOffset||document.documentElement.scrollTop)>400)||(lb&&!lb.hidden);}
+window.addEventListener("scroll",upd,{passive:true});window.addEventListener("resize",upd);
+if(lb)new MutationObserver(upd).observe(lb,{attributes:true,attributeFilter:["hidden"]});
+t.addEventListener("click",function(){var r=window.matchMedia("(prefers-reduced-motion: reduce)").matches;window.scrollTo({top:0,behavior:r?"auto":"smooth"});var h=document.querySelector("h1");if(h){h.setAttribute("tabindex","-1");h.focus({preventScroll:true});}});
+upd();})();</script>
 <script src="clubs-foot.js" defer></script>
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "4c01379620034519bcefa1702b7c14d2"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
