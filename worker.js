@@ -669,7 +669,7 @@ function fillHomeFaq(html, lessons, clubs, today) {
   put("NEXTL", when ? "Next lessons begin in " + when : "New lessons start each fall and winter");
   put("NEXTL2", when ? "Lessons start in " + when : "Lessons start each fall and winter");
   put("NEXTL3", when ? "The current classes start in " + when + "." : "");
-  const nClubs = (clubs || []).length;
+  const nClubs = (clubs || []).filter((c) => c.style !== "Event Center").length; /* the two association entries are listed on the Clubs page but are not clubs */
   if (nClubs) html = html.replace(/<b data-to="\d+" id="statClubs">\d+<\/b>/, '<b data-to="' + nClubs + '" id="statClubs">' + nClubs + "</b>");
   html = html.replace(/<b data-to="\d+" id="statHalls">\d+<\/b>/, '<b data-to="' + HALLS.length + '" id="statHalls">' + HALLS.length + "</b>");
   return html;
