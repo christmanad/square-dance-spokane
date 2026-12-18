@@ -12,7 +12,8 @@
 
 const TYPES = ["Dance", "Lessons", "Special event"];
 const FILE_TYPES = { "image/jpeg": 1, "image/png": 1, "image/webp": 1, "image/gif": 1, "application/pdf": 1 };
-const MAX_BYTES = 5 * 1024 * 1024;
+const MAX_BYTES = 24 * 1024 * 1024; /* the most one KV value can hold is 25 MB */
+const MAX_PREVIEW = 6 * 1024 * 1024;
 const MAX_PENDING = 40; /* stop taking submissions if this many are waiting */
 const SITE_FALLBACK = "https://square-dance-spokane.adam-christman91.workers.dev";
 const TZ = "America/Los_Angeles";
@@ -183,7 +184,7 @@ async function saveFlyer(form, env, status, clubId) {
   if (last < todayPacific()) return json({ error: "That date has already passed, so the flyer would disappear right away." }, 400);
   if (!file || typeof file === "string" || !file.size) return json({ error: "Please choose a flyer picture or PDF." }, 400);
   if (!FILE_TYPES[file.type]) return json({ error: "The flyer must be a picture (JPG, PNG) or a PDF." }, 400);
-  if (file.size > MAX_BYTES) return json({ error: "That file is over 5 MB. Try a smaller picture." }, 400);
+  if (file.size > MAX_BYTES) return json({ error: "That file is too big. The limit is 24 MB." }, 400);
   const slot = status === "live" && !clubId ? validSlot(form.get("slot")) : ""; /* only the webmaster can put a flyer on the Special Events page */
   let sname = "", semail = "", note = "";
   if (status === "pending") {
@@ -195,7 +196,7 @@ async function saveFlyer(form, env, status, clubId) {
     if ((await countPending(env)) >= MAX_PENDING) return json({ error: "Many flyers are waiting for review right now. Please try again in a few days." }, 429);
   }
   const id = crypto.randomUUID().replace(/-/g, "").slice(0, 10);
-  const hasPrev = file.type === "application/pdf" && preview && typeof preview !== "string" && preview.size > 0 && preview.size <= 3 * 1024 * 1024 && preview.type === "image/jpeg";
+  const hasPrev = file.type === "application/pdf" && preview && typeof preview !== "string" && preview.size > 0 && preview.size <= MAX_PREVIEW && preview.type === "image/jpeg";
   const exp = expiryFor(last);
   const D = await db(env);
   if (hasPrev) await env.FLYERS.put("v:" + id, await preview.arrayBuffer(), { expiration: exp });
@@ -240,12 +241,12 @@ async function updateFlyer(request, env, id) {
   const newFile = file && typeof file !== "string" && file.size > 0;
   if (newFile) {
     if (!FILE_TYPES[file.type]) return json({ error: "The flyer must be a picture (JPG, PNG) or a PDF." }, 400);
-    if (file.size > MAX_BYTES) return json({ error: "That file is over 5 MB. Try a smaller picture." }, 400);
+    if (file.size > MAX_BYTES) return json({ error: "That file is too big. The limit is 24 MB." }, 400);
   }
   const exp = expiryFor(last);
   let ct = old.ct, prev = old.prev ? 1 : 0;
   if (newFile) {
-    const hasPrev = file.type === "application/pdf" && preview && typeof preview !== "string" && preview.size > 0 && preview.size <= 3 * 1024 * 1024 && preview.type === "image/jpeg";
+    const hasPrev = file.type === "application/pdf" && preview && typeof preview !== "string" && preview.size > 0 && preview.size <= MAX_PREVIEW && preview.type === "image/jpeg";
     if (hasPrev) await env.FLYERS.put("v:" + id, await preview.arrayBuffer(), { expiration: exp });
     else await env.FLYERS.delete("v:" + id);
     await env.FLYERS.put("f:" + id, await file.arrayBuffer(), { expiration: exp });
@@ -269,7 +270,7 @@ async function addFlyer(request, env) {
 
 /* the public "send us a flyer" form: flyers wait for approval before anyone can see them */
 async function submitFlyer(request, env) {
-  if (Number(request.headers.get("content-length") || 0) > 9 * 1024 * 1024) return json({ error: "That file is over 5 MB. Try a smaller picture." }, 413);
+  if (Number(request.headers.get("content-length") || 0) > 32 * 1024 * 1024) return json({ error: "That file is too big. The limit is 24 MB." }, 413);
   let form;
   try { form = await request.formData(); } catch (e) { return json({ error: "Could not read the form." }, 400); }
   if (String(form.get("website") || "")) return json({ ok: true }); /* hidden trap field: only robots fill it in */
@@ -1054,24 +1055,24 @@ return fetch(PDFJS+"pdf.worker.min.mjs").then(function(r){if(!r.ok)throw new Err
 lib.GlobalWorkerOptions.workerSrc=URL.createObjectURL(new Blob([code],{type:"text/javascript"}));
 return file.arrayBuffer();
 }).then(function(buf){return lib.getDocument({data:buf}).promise;}).then(function(doc){return doc.getPage(1);}).then(function(page){
-var v1=page.getViewport({scale:1}),sc=Math.min(4,2400/Math.max(v1.width,v1.height)),vp=page.getViewport({scale:sc});
+var v1=page.getViewport({scale:1}),sc=Math.min(4,3000/Math.max(v1.width,v1.height)),vp=page.getViewport({scale:sc});
 var c=document.createElement("canvas");c.width=Math.round(vp.width);c.height=Math.round(vp.height);
 var x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);
 return page.render({canvasContext:x,viewport:vp}).promise.then(function(){
-return new Promise(function(res,rej){var q=0.9;(function go(){c.toBlob(function(b){if(!b){rej(new Error("blob"));return;}if(b.size>2800000&&q>0.6){q-=0.1;go();return;}res(new File([b],"flyer.jpg",{type:"image/jpeg"}));},"image/jpeg",q);})();});
+return new Promise(function(res,rej){var q=0.9;(function go(){c.toBlob(function(b){if(!b){rej(new Error("blob"));return;}if(b.size>5000000&&q>0.6){q-=0.1;go();return;}res(new File([b],"flyer.jpg",{type:"image/jpeg"}));},"image/jpeg",q);})();});
 });
 });
 });
 }
 function shrink(file){
 return new Promise(function(res){
-if(!/^image\\/(jpeg|png|webp)$/.test(file.type)||(file.size<2500000)){res(file);return;}
+if(!/^image\\/(jpeg|png|webp)$/.test(file.type)||(file.size<12000000)){res(file);return;}
 var img=new Image(),u=URL.createObjectURL(file);
 img.onload=function(){
-var max=2600,s=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement("canvas");
+var max=4000,s=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement("canvas");
 c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);
 var x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);
-var fin=function(b){URL.revokeObjectURL(u);res(b&&b.size<file.size?new File([b],"flyer.jpg",{type:"image/jpeg"}):file);};c.toBlob(function(b){if(b&&b.size>4700000)c.toBlob(fin,"image/jpeg",0.78);else fin(b);},"image/jpeg",0.9);
+var fin=function(b){URL.revokeObjectURL(u);res(b&&b.size<file.size?new File([b],"flyer.jpg",{type:"image/jpeg"}):file);};c.toBlob(function(b){if(b&&b.size>20000000)c.toBlob(fin,"image/jpeg",0.8);else fin(b);},"image/jpeg",0.9);
 };
 img.onerror=function(){URL.revokeObjectURL(u);res(file);};
 img.src=u;
@@ -1240,7 +1241,7 @@ textarea{min-height:90px}
 <input type="text" id="fl_where" maxlength="100">
 <label for="fl_file">Flyer picture or PDF</label>
 <input type="file" id="fl_file" accept="image/*,application/pdf" required>
-<p class="hint">Pictures from your phone are shrunk for you. PDFs must be under 5 MB. Your flyer goes on the Flyers page right away with your club's name, and comes down by itself the day after the event.</p>
+<p class="hint">Pictures and PDFs can be up to 24 MB. Your flyer goes on the Flyers page right away with your club's name, and comes down by itself the day after the event.</p>
 <p style="margin:16px 0 0"><button type="submit" id="fl_post">Post flyer</button></p>
 <div class="msg" id="flMsg" hidden></div>
 </form>
@@ -1675,7 +1676,7 @@ nav.tabs .badge{margin-left:2px;padding:0 7px}
 <select id="slot"><option value="">No, only on the Flyers page</option>${SLOTS.map((s) => '<option value="' + s[0] + '">Under: ' + s[1].replace(/&/g, "&amp;") + "</option>").join("")}</select>
 <label for="file">Flyer picture or PDF</label>
 <input id="file" type="file" accept="image/*,application/pdf" required>
-<p class="hint">Pictures from your phone are shrunk automatically. Visitors can download your file. For a PDF, a picture of its first page is made so it shows on the website. PDFs must be under 5 MB.</p>
+<p class="hint">Files can be up to 24 MB. Visitors can open and download your file. For a PDF, a picture of its first page is made so it shows on the website.</p>
 <p style="margin:18px 0 0"><button id="post" type="submit">Post flyer</button></p>
 <div class="msg" id="msg" hidden></div>
 </form>
