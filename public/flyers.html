@@ -151,11 +151,13 @@ footer.foot{padding:44px 0 30px}
 .fchips{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0 4px}
 .fchips button{font:inherit;font-weight:800;font-size:.95rem;padding:8px 18px;border-radius:999px;border:2px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
 .fchips button[aria-pressed="true"]{background:var(--red);border-color:var(--red);color:var(--red-ink)}
-.fgrid{display:grid;gap:22px;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));margin-top:22px}
+.fgrid{display:grid;gap:22px;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));margin-top:22px}
 .fcard{background:var(--surface);border:2px solid var(--line);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 8px 22px -12px rgba(74,31,176,.35);transition:transform .2s,box-shadow .2s}
 .fcard:hover{transform:translateY(-3px);box-shadow:0 14px 28px -12px rgba(74,31,176,.45)}
-.fthumb{display:block;position:relative;aspect-ratio:3/4;background:var(--bg);border:0;padding:0;width:100%;cursor:zoom-in;overflow:hidden}
-.fthumb img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
+.fthumb{display:block;position:relative;aspect-ratio:4/5;background:var(--wash,var(--bg));border:0;padding:0;width:100%;cursor:zoom-in;overflow:hidden}
+.fthumb.pdfpv{cursor:pointer;text-decoration:none}
+.pdfbadge{position:absolute;left:8px;bottom:8px;background:var(--rule);color:var(--bg);font-weight:800;font-size:.78rem;letter-spacing:.06em;padding:4px 10px;border-radius:2px}
+.fthumb img{width:100%;height:100%;object-fit:contain;object-position:center;display:block;image-rendering:auto}
 .fthumb.pdf{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;background:linear-gradient(135deg,var(--hero1),var(--hero2));color:#fff;text-decoration:none;cursor:pointer;font-family:Fredoka,Nunito,system-ui,sans-serif;font-weight:600;font-size:1.2rem}
 .fthumb.pdf span{padding:0 18px;text-align:center;line-height:1.3}
 .fthumb.pdf small{font-family:Nunito,sans-serif;font-weight:700;letter-spacing:.14em;text-transform:uppercase;font-size:.75rem;color:#e6d8ff}
@@ -180,9 +182,11 @@ footer.foot{padding:44px 0 30px}
 .lbbtns{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
 .lb .btn{background:#fff;color:#4a1fb0;margin:0}
 .lb .btn.light{background:transparent;color:#fff;border:2px solid #fff}
-.fbody .fdl{margin-top:10px}
+.fbody .fdl{margin-top:10px;display:flex;flex-wrap:wrap;gap:8px}
 .fbody .fdl a{display:inline-block;font-weight:800;font-size:.92rem;color:var(--red);text-decoration:none;border:2px solid var(--line);border-radius:999px;padding:6px 14px;background:var(--surface)}
 .fbody .fdl a:hover{border-color:var(--red)}
+html .fbody .fdl a{padding:6px 14px;font-size:.9rem;letter-spacing:.03em;box-shadow:3px 3px 0 var(--rule);margin:0 4px 4px 0}
+html .fbody .fdl{gap:6px}
 .lbx{position:absolute;top:12px;right:16px;width:46px;height:46px;border-radius:50%;border:0;background:#fff;color:#4a1fb0;font-size:2rem;line-height:1;cursor:pointer}
 .sform{background:var(--surface);border:2px solid var(--line);border-radius:18px;padding:6px 24px 24px;max-width:720px;box-shadow:0 10px 26px -14px rgba(74,31,176,.4);margin-top:18px}
 .sform label{display:block;font-weight:800;margin:16px 0 4px}
@@ -213,7 +217,7 @@ footer.foot{padding:44px 0 30px}
 <main id="top">
 <section id="flyerpage"><div class="wrap">
 <h1>Flyers</h1>
-<p class="lead">Flyers for dances, lessons and special events around Spokane. Tap a flyer to see it full size. Dates can change, so confirm with the host before you go.</p>
+<p class="lead">Flyers for dances, lessons and special events around Spokane. Tap a flyer to see it full size. PDF flyers open in a new tab. Dates can change, so confirm with the host before you go.</p>
 <div class="fchips" id="fChips" role="group" aria-label="Filter flyers" hidden></div>
 <div class="fgrid" id="fGrid"></div>
 <div class="fempty" id="fEmpty" hidden>
@@ -238,7 +242,7 @@ footer.foot{padding:44px 0 30px}
 <input id="s_end" name="end" type="date">
 <label for="s_where">Where <small>(optional)</small></label>
 <input id="s_where" name="where" maxlength="100" placeholder="Western Dance Center">
-<label for="s_file">Flyer picture or PDF <small>(under 5 MB)</small></label>
+<label for="s_file">Flyer picture or PDF <small>(picture or PDF, up to 24 MB)</small></label>
 <input id="s_file" type="file" accept="image/*,application/pdf" required>
 <div class="srow">
 <div><label for="s_name">Your name</label><input id="s_name" name="name" maxlength="80" autocomplete="name" required></div>
@@ -312,10 +316,12 @@ function card(f){
 var el=document.createElement("article");el.className="fcard";
 var src=f.preview||((f.pdf===undefined?isImg(f.file):!f.pdf)?f.file:"");
 var dl=f.download||f.file;
-var thumb=src
+var thumb=(f.pdf&&src)
+?'<a class="fthumb pdfpv" href="'+esc(f.file)+'" target="_blank" rel="noopener" aria-label="Open the PDF flyer in a new tab: '+esc(f.title)+'"><img src="'+esc(src)+'" alt="Flyer for '+esc(f.title)+' (first page)" loading="lazy"><span class="pdfbadge">PDF &middot; opens in a new tab</span></a>'
+:src
 ?'<button type="button" class="fthumb" data-file="'+esc(src)+'" data-open="'+esc(f.file)+'" data-dl="'+esc(dl)+'" data-pdf="'+(f.pdf?"1":"")+'" data-title="'+esc(f.title)+'" aria-label="View flyer: '+esc(f.title)+'"><img src="'+esc(src)+'" alt="Flyer for '+esc(f.title)+'" loading="lazy"></button>'
 :'<a class="fthumb pdf" href="'+esc(f.file)+'" target="_blank" rel="noopener"><span>'+esc(f.title)+'</span><small>Open PDF</small></a>';
-el.innerHTML=thumb+'<div class="fbody">'+(f.type?'<span class="ftype">'+esc(f.type)+'</span>':'')+'<h3>'+esc(f.title)+'</h3>'+(f.when?'<p class="fwhen">'+esc(f.when)+'</p>':'')+(f.where?'<p>'+esc(f.where)+'</p>':'')+(f.club?'<p class="fby">Hosted by '+esc(f.club)+'</p>':'')+'<p class="fdl"><a href="'+esc(dl)+'" download>Download flyer</a></p></div>';
+el.innerHTML=thumb+'<div class="fbody">'+(f.type?'<span class="ftype">'+esc(f.type)+'</span>':'')+'<h3>'+esc(f.title)+'</h3>'+(f.when?'<p class="fwhen">'+esc(f.when)+'</p>':'')+(f.where?'<p>'+esc(f.where)+'</p>':'')+(f.club?'<p class="fby">Hosted by '+esc(f.club)+'</p>':'')+'<p class="fdl">'+(f.pdf?'<a href="'+esc(f.file)+'" target="_blank" rel="noopener">Open PDF</a>':'<a href="'+esc(f.file)+'" target="_blank" rel="noopener">View full size</a>')+'<a href="'+esc(dl)+'" download>Download</a></p></div>';
 return el;}
 function show(type){
 grid.innerHTML="";
@@ -366,24 +372,24 @@ return fetch(PDFJS+"pdf.worker.min.mjs").then(function(r){if(!r.ok)throw new Err
 lib.GlobalWorkerOptions.workerSrc=URL.createObjectURL(new Blob([code],{type:"text/javascript"}));
 return file.arrayBuffer();
 }).then(function(buf){return lib.getDocument({data:buf}).promise;}).then(function(doc){return doc.getPage(1);}).then(function(page){
-var v1=page.getViewport({scale:1}),sc=Math.min(4,2400/Math.max(v1.width,v1.height)),vp=page.getViewport({scale:sc});
+var v1=page.getViewport({scale:1}),sc=Math.min(4,3000/Math.max(v1.width,v1.height)),vp=page.getViewport({scale:sc});
 var c=document.createElement("canvas");c.width=Math.round(vp.width);c.height=Math.round(vp.height);
 var x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);
 return page.render({canvasContext:x,viewport:vp}).promise.then(function(){
-return new Promise(function(res,rej){var q=0.9;(function go(){c.toBlob(function(b){if(!b){rej(new Error("blob"));return;}if(b.size>2800000&&q>0.6){q-=0.1;go();return;}res(new File([b],"flyer.jpg",{type:"image/jpeg"}));},"image/jpeg",q);})();});
+return new Promise(function(res,rej){var q=0.9;(function go(){c.toBlob(function(b){if(!b){rej(new Error("blob"));return;}if(b.size>5000000&&q>0.6){q-=0.1;go();return;}res(new File([b],"flyer.jpg",{type:"image/jpeg"}));},"image/jpeg",q);})();});
 });
 });
 });
 }
 function shrink(file){
 return new Promise(function(res){
-if(!/^image\/(jpeg|png|webp)$/.test(file.type)||(file.size<2500000)){res(file);return;}
+if(!/^image\/(jpeg|png|webp)$/.test(file.type)||(file.size<12000000)){res(file);return;}
 var img=new Image(),u=URL.createObjectURL(file);
 img.onload=function(){
-var max=2600,sc=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement("canvas");
+var max=4000,sc=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement("canvas");
 c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);
 var x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);
-var fin=function(b){URL.revokeObjectURL(u);res(b&&b.size<file.size?new File([b],"flyer.jpg",{type:"image/jpeg"}):file);};c.toBlob(function(b){if(b&&b.size>4700000)c.toBlob(fin,"image/jpeg",0.78);else fin(b);},"image/jpeg",0.9);
+var fin=function(b){URL.revokeObjectURL(u);res(b&&b.size<file.size?new File([b],"flyer.jpg",{type:"image/jpeg"}):file);};c.toBlob(function(b){if(b&&b.size>20000000)c.toBlob(fin,"image/jpeg",0.8);else fin(b);},"image/jpeg",0.9);
 };
 img.onerror=function(){URL.revokeObjectURL(u);res(file);};
 img.src=u;
@@ -401,7 +407,7 @@ e.preventDefault();
 var f=document.getElementById("s_file").files[0];
 if(!sf.checkValidity()){sf.reportValidity();return;}
 if(!f){say("Please choose your flyer picture or PDF.","err");return;}
-if(f.size>5*1024*1024&&f.type==="application/pdf"){say("That PDF is over 5 MB. Please send a smaller file.","err");return;}
+if(f.size>24*1024*1024){say("That file is over 24 MB. Please send a smaller one.","err");return;}
 sGo.disabled=true;sGo.textContent="Sending...";sMsg.hidden=true;
 (f.type==="application/pdf"?pdfToPicture(f).then(function(pv){return {file:f,preview:pv};},function(){return {file:f,preview:null};}):shrink(f).then(function(x){return {file:x,preview:null};})).then(function(o){
 var fd=new FormData(sf);
