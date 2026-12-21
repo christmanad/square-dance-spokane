@@ -1498,6 +1498,7 @@ export default {
     if ((path === "/faq" || path === "/faq.html") && (request.method === "GET" || request.method === "HEAD")) return homeFaqPage(request, env, "/faq");
     if ((path === "/learn" || path === "/learn.html") && (request.method === "GET" || request.method === "HEAD")) return learnPage(request, env);
     if ((path === "/wda-calendar" || path === "/wda-calendar.html") && (request.method === "GET" || request.method === "HEAD")) return calendarPage(request, env);
+    if (path === "/council-board-members" && (request.method === "GET" || request.method === "HEAD")) return Response.redirect(new URL("/council", url).toString(), 301);
     if ((path === "/dances" || path === "/dances.html") && (request.method === "GET" || request.method === "HEAD")) return Response.redirect(new URL("/calendar", url).toString(), 301);
     if (path === "/api/calendar" && request.method === "GET") {
       try { return await calendarApi(request, env, url); } catch (e) { return json({ error: "The calendar is not available right now.", detail: String(e && e.message || e).slice(0, 200) }, 503, { "cache-control": "no-store" }); }
