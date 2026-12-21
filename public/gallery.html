@@ -254,8 +254,10 @@ function go(n){show(n);if(list.length>1){var nx=new Image();nx.src=list[(cur+1)%
 function play(){if(list.length<2)return;stop();pbtn.innerHTML="&#10074;&#10074; Pause";pbtn.setAttribute("aria-label","Pause slideshow");timer=setInterval(function(){go(cur+1);},SEC);}
 function manual(n){go(n);if(timer)play();}
 function close(){stop();lb.hidden=true;img.removeAttribute("src");document.body.style.overflow="";if(last)last.focus();}
-fetch("/api/photos").then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(d){
-list=d||[];if(list.length>1)document.getElementById("gPlayWrap").hidden=false;
+function getJ(u){return fetch(u).then(function(r){if(!r.ok)throw 0;return r.json();});}
+Promise.all([getJ("/api/photos").catch(function(){return null;}),getJ("/gallery/photos.json").catch(function(){return [];})]).then(function(r){
+if(r[0]===null&&!r[1].length)throw 0;
+list=(r[0]||[]).concat(r[1].map(function(p){p.thumb="/"+p.thumb;p.full="/"+p.full;return p;}));if(list.length>1)document.getElementById("gPlayWrap").hidden=false;
 if(!list.length){grid.innerHTML='<p class="gmsg">Photos are coming soon.</p>';return;}
 grid.innerHTML=list.map(function(p,i){return '<figure class="gph"><button type="button" data-i="'+i+'" aria-label="View larger: '+esc(p.caption||"photo "+(i+1))+'"><img src="'+esc(p.thumb)+'" alt="'+esc(p.alt||p.caption||"")+'"'+(p.w&&p.h?' width="640" height="'+Math.round(640*p.h/p.w)+'"':'')+' loading="lazy"></button>'+(p.caption?'<figcaption>'+esc(p.caption)+'</figcaption>':'')+'</figure>';}).join("");
 }).catch(function(){grid.innerHTML='<p class="gmsg">The photos could not be loaded right now. Please try again in a little while.</p>';});
