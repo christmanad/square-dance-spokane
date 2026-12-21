@@ -316,7 +316,7 @@ async function sendEmail(env, subject, text, replyTo) {
 }
 
 /* the Contact page form: emailed to the Council addresses. If email is not working, the page falls back to its older route. */
-const CONTACT_TOPICS = ["General question", "Learn to dance", "Clubs or lessons", "Dances or calendar", "Website feedback"];
+const CONTACT_TOPICS = ["General question", "Learn to dance", "Clubs or lessons", "Dances or calendar", "Photos or the gallery", "Website feedback"];
 async function submitContact(request, env) {
   let d;
   try { d = await request.json(); } catch (e) { return json({ error: "Could not read the form." }, 400); }
@@ -382,6 +382,53 @@ async function sendFile(id, env, kind, download, admin) {
   return new Response(body, { headers });
 }
 
+
+/* ================= PHOTO GALLERY ================= */
+const MAX_PHOTOS = 400, MAX_PHOTO_BYTES = 8 * 1024 * 1024, MAX_THUMB_BYTES = 1024 * 1024;
+const PHOTO_TYPES = { "image/jpeg": 1, "image/png": 1, "image/webp": 1 };
+let photoReady = null;
+async function pdb(env) {
+  if (photoReady !== env.DB) {
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS photos (id TEXT PRIMARY KEY, caption TEXT NOT NULL DEFAULT '', alt TEXT NOT NULL DEFAULT '', w INTEGER NOT NULL DEFAULT 0, h INTEGER NOT NULL DEFAULT 0, ct TEXT NOT NULL DEFAULT 'image/jpeg', created TEXT NOT NULL)").run();
+    photoReady = env.DB;
+  }
+  return env.DB;
+}
+function photoRow(r) {
+  return { id: r.id, caption: r.caption || "", alt: r.alt || r.caption || "", w: r.w || 0, h: r.h || 0, thumb: "/api/photos/" + r.id + "/thumb", full: "/api/photos/" + r.id + "/full" };
+}
+async function listPhotos(env) {
+  const D = await pdb(env);
+  return ((await D.prepare("SELECT id, caption, alt, w, h FROM photos ORDER BY created DESC, id").all()).results || []).map(photoRow);
+}
+async function addPhoto(request, env) {
+  let form;
+  try { form = await request.formData(); } catch (e) { return json({ error: "That upload did not arrive. Please try again." }, 400); }
+  const file = form.get("file"), thumb = form.get("thumb");
+  if (!file || typeof file === "string" || !file.size) return json({ error: "Please choose a picture." }, 400);
+  if (!PHOTO_TYPES[file.type]) return json({ error: "Please choose a JPG, PNG or WebP picture." }, 400);
+  if (file.size > MAX_PHOTO_BYTES) return json({ error: "That picture is too big (limit 8 MB)." }, 400);
+  if (thumb && (typeof thumb === "string" || thumb.size > MAX_THUMB_BYTES || !PHOTO_TYPES[thumb.type])) return json({ error: "The small version of the picture was not accepted." }, 400);
+  const D = await pdb(env);
+  const n = (await D.prepare("SELECT COUNT(*) AS n FROM photos").first()).n;
+  if (n >= MAX_PHOTOS) return json({ error: "The gallery is full (" + MAX_PHOTOS + " pictures). Please delete some first." }, 400);
+  const id = crypto.randomUUID().replace(/-/g, "").slice(0, 12);
+  const dim = (v) => Math.max(0, Math.min(10000, parseInt(String(form.get(v) || "0"), 10) || 0));
+  await env.FLYERS.put("p:" + id, await file.arrayBuffer());
+  await env.FLYERS.put("t:" + id, thumb ? await thumb.arrayBuffer() : await file.arrayBuffer());
+  const caption = clean(form.get("caption"), 160);
+  await D.prepare("INSERT INTO photos (id, caption, alt, w, h, ct, created) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(id, caption, caption, dim("w"), dim("h"), file.type, new Date().toISOString()).run();
+  return json({ ok: true, id });
+}
+async function sendPhoto(id, env, kind) {
+  if (!/^[a-f0-9]{12}$/.test(id)) return new Response("Not found", { status: 404 });
+  const D = await pdb(env);
+  const meta = await D.prepare("SELECT ct FROM photos WHERE id = ?").bind(id).first();
+  if (!meta) return new Response("Not found", { status: 404 });
+  const body = await env.FLYERS.get((kind === "thumb" ? "t:" : "p:") + id, { type: "arrayBuffer" });
+  if (!body) return new Response("Not found", { status: 404 });
+  return new Response(body, { headers: { "content-type": meta.ct, "cache-control": "public, max-age=86400", "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox" } });
+}
 
 /* ================= CLUBS ================= */
 /* The dance halls. Each club picks from this list, so every hall name links to the same map address. */
@@ -1591,6 +1638,31 @@ export default {
       await env.FLYERS.delete("v:" + m[1]);
       return json({ ok: true });
     }
+    if (path === "/api/photos" && request.method === "GET") {
+      return json(await listPhotos(env), 200, { "cache-control": "public, max-age=30" });
+    }
+    let pm = path.match(/^\/api\/photos\/([a-f0-9]+)\/(full|thumb)$/);
+    if (pm && request.method === "GET") return sendPhoto(pm[1], env, pm[2]);
+    if (path === "/api/admin/photos" && request.method === "POST") {
+      const bad = await checkAuth(request, env); if (bad) return bad;
+      return addPhoto(request, env);
+    }
+    pm = path.match(/^\/api\/admin\/photos\/([a-f0-9]+)$/);
+    if (pm && request.method === "PUT") {
+      const bad = await checkAuth(request, env); if (bad) return bad;
+      const b = await readJson(request); if (!b) return json({ error: "Please try again." }, 400);
+      const D = await pdb(env); const cap = clean(b.caption, 160);
+      await D.prepare("UPDATE photos SET caption = ?, alt = ? WHERE id = ?").bind(cap, cap, pm[1]).run();
+      return json({ ok: true });
+    }
+    if (pm && request.method === "DELETE") {
+      const bad = await checkAuth(request, env); if (bad) return bad;
+      const D = await pdb(env);
+      await D.prepare("DELETE FROM photos WHERE id = ?").bind(pm[1]).run();
+      await env.FLYERS.delete("p:" + pm[1]);
+      await env.FLYERS.delete("t:" + pm[1]);
+      return json({ ok: true });
+    }
     if (path === "/api/clubs" || path.indexOf("/api/club/") === 0 || path.indexOf("/api/admin/clubs") === 0) {
       const res = await clubRoutes(request, env, path);
       if (res) return res;
@@ -1649,6 +1721,7 @@ nav.tabs .badge{margin-left:2px;padding:0 7px}
 <a href="#pendCard" id="tPend" hidden>Approvals <span class="badge" id="tPendN"></span></a>
 <a href="#addCard">Add flyer</a>
 <a href="#liveCard">Live flyers</a>
+<a href="#galCard">Gallery</a>
 <a href="#clubsCard">Clubs</a>
 <a href="#emailCard">Daily email</a>
 <a href="#loginCard">My login</a>
@@ -1712,6 +1785,19 @@ nav.tabs .badge{margin-left:2px;padding:0 7px}
 <div class="msg" id="edMsg" hidden></div>
 </form>
 </dialog>
+<section class="card" id="galCard">
+<h2>Photo gallery</h2>
+<p class="hint" style="margin-top:0">Add pictures to the Gallery page. You can pick several at once, and they are resized for you.</p>
+<label for="gFiles">Pictures</label>
+<input id="gFiles" type="file" accept="image/*" multiple>
+<label for="gCap">Caption <small>(optional, shown under the picture)</small></label>
+<input id="gCap" type="text" maxlength="160">
+<p style="margin:14px 0 0"><button id="gAdd" type="button">Add pictures</button></p>
+<div class="msg" id="gMsg" hidden></div>
+<div id="gList"><p class="hint">Loading...</p></div>
+<p class="hint">Change a caption and tap Save, or tap Delete to take a picture down. New pictures appear first on the page.</p>
+</section>
+
 <section class="card" id="clubsCard">
 <h2>Clubs</h2>
 <div id="clubsList"><p class="hint">Loading...</p></div>
@@ -1808,9 +1894,42 @@ return '<div class="item"><div class="t"><b>'+esc(c.name)+'</b><span>'+esc(c.sty
 }).join(""):'<p class="hint">No clubs yet.</p>';
 });
 }
+function photoPrep(file){return new Promise(function(res,rej){var u=URL.createObjectURL(file),img=new Image();
+img.onload=function(){
+function mk(max,q){var s=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement("canvas");c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);var x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);return new Promise(function(r2){c.toBlob(function(b){r2({b:b,w:c.width,h:c.height});},"image/jpeg",q);});}
+mk(2400,0.88).then(function(f){return mk(640,0.8).then(function(t){URL.revokeObjectURL(u);res({full:f,thumb:t});});});
+};
+img.onerror=function(){URL.revokeObjectURL(u);rej(new Error("Could not read "+file.name+" as a picture."));};
+img.src=u;});}
+function drawPhotos(list){
+$("gList").innerHTML=list.length?list.map(function(p){return '<div class="item" data-id="'+esc(p.id)+'"><img src="'+esc(p.thumb)+'" alt=""><div class="t"><input class="gc" maxlength="160" value="'+esc(p.caption)+'" aria-label="Caption" placeholder="Caption (optional)"></div><button class="light small gsave" type="button">Save</button><button class="light small gdel" type="button">Delete</button></div>';}).join(""):'<p class="hint">No pictures yet.</p>';
+}
+function loadPhotos(){return fetch("/api/photos").then(function(r){return r.json();}).then(drawPhotos).catch(function(){$("gList").innerHTML='<p class="hint">Could not load the pictures.</p>';});}
+$("gAdd").addEventListener("click",function(){
+var files=Array.prototype.slice.call($("gFiles").files||[]);
+if(!files.length){show($("gMsg"),"Please choose one or more pictures first.","err");return;}
+var cap=$("gCap").value,done=0,bad=[];$("gAdd").disabled=true;
+function next(){
+if(!files.length){
+$("gAdd").disabled=false;$("gFiles").value="";$("gCap").value="";
+show($("gMsg"),done+(done===1?" picture added.":" pictures added.")+(bad.length?" Could not add: "+bad.join(", ")+".":""),bad.length?"err":"ok");
+return loadPhotos();}
+var f=files.shift();show($("gMsg"),"Adding picture "+(done+bad.length+1)+"...","ok");
+return photoPrep(f).then(function(p){
+var fd=new FormData();fd.append("file",new File([p.full.b],"photo.jpg",{type:"image/jpeg"}));fd.append("thumb",new File([p.thumb.b],"thumb.jpg",{type:"image/jpeg"}));fd.append("w",p.full.w);fd.append("h",p.full.h);fd.append("caption",cap);
+return api("/api/admin/photos",{method:"POST",body:fd});
+}).then(function(){done++;}).catch(function(){bad.push(f.name);}).then(next);
+}
+next();
+});
+$("gList").addEventListener("click",function(e){
+var row=e.target.closest(".item");if(!row)return;var id=row.getAttribute("data-id");
+if(e.target.closest(".gsave")){var b=e.target.closest(".gsave");b.disabled=true;api("/api/admin/photos/"+id,{method:"PUT",headers:{"content-type":"application/json"},body:JSON.stringify({caption:row.querySelector(".gc").value})}).then(function(){b.textContent="Saved";setTimeout(function(){b.textContent="Save";b.disabled=false;},1200);}).catch(function(er){alert(er.message);b.disabled=false;});}
+if(e.target.closest(".gdel")){if(!confirm("Delete this picture from the gallery?"))return;api("/api/admin/photos/"+id,{method:"DELETE"}).then(function(){row.remove();if(!$("gList").querySelector(".item"))drawPhotos([]);}).catch(function(er){alert(er.message);});}
+});
 function unlock(){
 $("loginMsg").hidden=true;
-load().then(loadClubs).then(loadMe).catch(function(e){sessionStorage.removeItem("fpw");$("login").hidden=false;$("app").hidden=true;show($("loginMsg"),e.message,"err");});
+load().then(loadClubs).then(loadMe).then(loadPhotos).catch(function(e){sessionStorage.removeItem("fpw");$("login").hidden=false;$("app").hidden=true;show($("loginMsg"),e.message,"err");});
 }
 $("go").addEventListener("click",function(){pw=$("pw").value;sessionStorage.setItem("fpw",pw);unlock();});
 $("showpw").addEventListener("click",function(){var h=$("pw").type==="password";$("pw").type=h?"text":"password";this.textContent=h?"Hide":"Show";this.setAttribute("aria-pressed",h?"true":"false");});
