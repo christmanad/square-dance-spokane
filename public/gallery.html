@@ -153,6 +153,8 @@ footer.foot{padding:44px 0 30px}
 .lbf img{max-width:100%;max-height:calc(100vh - 150px);width:auto;height:auto;border-radius:4px;background:#fff;box-shadow:0 20px 60px rgba(0,0,0,.5)}
 .lbf figcaption{color:#f1e8ff;text-align:center;font-size:1.05rem;max-width:60ch}
 .lbx,.lbn{position:absolute;background:rgba(255,255,255,.14);color:#fff;border:2px solid #fff;border-radius:50%;width:48px;height:48px;font-size:1.9rem;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0 0 4px}
+.gplay{margin:18px 0 0}.gplaybtn,.lbpl{font:inherit;font-weight:700;cursor:pointer;border-radius:3px}.gplaybtn{background:var(--ink,#2a1236);color:#fff;border:2px solid var(--ink,#2a1236);padding:10px 20px;font-size:1rem}.gplaybtn:hover{opacity:.9}.gplaybtn:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.lbpl{position:absolute;top:12px;left:12px;background:rgba(255,255,255,.14);color:#fff;border:2px solid #fff;padding:10px 16px;font-size:1rem;min-height:48px}.lbpl:hover{background:rgba(255,255,255,.3)}.lbpl:focus-visible{outline:3px solid var(--gold)}
 .lbx{top:12px;right:12px}.lbp{left:10px;top:50%;transform:translateY(-50%)}.lbnx{right:10px;top:50%;transform:translateY(-50%)}
 .lbx:hover,.lbn:hover{background:rgba(255,255,255,.3)}
 .lbx:focus-visible,.lbn:focus-visible{outline:3px solid var(--gold)}
@@ -171,13 +173,15 @@ footer.foot{padding:44px 0 30px}
 <main id="top">
 <section id="gallery"><div class="wrap">
 <h1>Gallery</h1>
-<p class="lead">Photos from dances, festivals and classes around the Spokane area. Tap a photo to see it larger.</p>
+<p class="lead">Photos from dances, festivals and classes around the Spokane area. Tap a photo to see it larger, or play the slideshow.</p>
+<p class="gplay" id="gPlayWrap" hidden><button type="button" class="gplaybtn" id="gPlay">&#9654; Play slideshow</button></p>
 <div class="ggrid" id="gGrid" aria-live="polite"><p class="gmsg" id="gMsg">Loading photos&hellip;</p></div>
 <noscript><p class="gmsg">The gallery needs JavaScript. Please turn it on in your browser and reload this page.</p></noscript>
 <div class="note">Have photos to share? Use the <a href="contact.html">contact page</a>, choose &ldquo;Photos or the gallery,&rdquo; and we&rsquo;ll tell you where to send them. Please only send photos of people who are happy to have them shown here.</div>
 </div></section>
 <div class="lb" id="lb" hidden role="dialog" aria-modal="true" aria-label="Photo">
 <button type="button" class="lbx" id="lbX" aria-label="Close">&times;</button>
+<button type="button" class="lbpl" id="lbPlay" aria-label="Start slideshow">&#9654; Play</button>
 <button type="button" class="lbn lbp" id="lbP" aria-label="Previous photo">&lsaquo;</button>
 <figure class="lbf"><img id="lbImg" alt=""><figcaption id="lbCap"></figcaption></figure>
 <button type="button" class="lbn lbnx" id="lbN" aria-label="Next photo">&rsaquo;</button>
@@ -243,18 +247,25 @@ var grid=document.getElementById("gGrid"),lb=document.getElementById("lb"),img=d
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
 function show(i){cur=(i+list.length)%list.length;var p=list[cur];img.src=p.full;img.alt=p.alt||p.caption||"Photo";cap.textContent=p.caption||"";}
 function open(i,b){last=b;show(i);lb.hidden=false;document.body.style.overflow="hidden";document.getElementById("lbX").focus();}
-function close(){lb.hidden=true;img.removeAttribute("src");document.body.style.overflow="";if(last)last.focus();}
+var timer=null,SEC=5000,pbtn=document.getElementById("lbPlay");
+function stop(){if(timer){clearInterval(timer);timer=null;}pbtn.innerHTML="&#9654; Play";pbtn.setAttribute("aria-label","Start slideshow");}
+function go(n){show(n);if(list.length>1){var nx=new Image();nx.src=list[(cur+1)%list.length].full;}}
+function play(){if(list.length<2)return;stop();pbtn.innerHTML="&#10074;&#10074; Pause";pbtn.setAttribute("aria-label","Pause slideshow");timer=setInterval(function(){go(cur+1);},SEC);}
+function manual(n){go(n);if(timer)play();}
+function close(){stop();lb.hidden=true;img.removeAttribute("src");document.body.style.overflow="";if(last)last.focus();}
 fetch("/api/photos").then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(d){
-list=d||[];
+list=d||[];if(list.length>1)document.getElementById("gPlayWrap").hidden=false;
 if(!list.length){grid.innerHTML='<p class="gmsg">Photos are coming soon.</p>';return;}
 grid.innerHTML=list.map(function(p,i){return '<figure class="gph"><button type="button" data-i="'+i+'" aria-label="View larger: '+esc(p.caption||"photo "+(i+1))+'"><img src="'+esc(p.thumb)+'" alt="'+esc(p.alt||p.caption||"")+'"'+(p.w&&p.h?' width="640" height="'+Math.round(640*p.h/p.w)+'"':'')+' loading="lazy"></button>'+(p.caption?'<figcaption>'+esc(p.caption)+'</figcaption>':'')+'</figure>';}).join("");
 }).catch(function(){grid.innerHTML='<p class="gmsg">The photos could not be loaded right now. Please try again in a little while.</p>';});
 grid.addEventListener("click",function(e){var b=e.target.closest("button[data-i]");if(b)open(+b.getAttribute("data-i"),b);});
 document.getElementById("lbX").addEventListener("click",close);
-document.getElementById("lbP").addEventListener("click",function(){show(cur-1);});
-document.getElementById("lbN").addEventListener("click",function(){show(cur+1);});
+document.getElementById("lbP").addEventListener("click",function(){manual(cur-1);});
+document.getElementById("lbN").addEventListener("click",function(){manual(cur+1);});
+pbtn.addEventListener("click",function(){if(timer)stop();else play();});
+document.getElementById("gPlay").addEventListener("click",function(e){open(0,e.currentTarget);play();});
 lb.addEventListener("click",function(e){if(e.target===lb)close();});
-document.addEventListener("keydown",function(e){if(lb.hidden)return;if(e.key==="Escape"){close();e.stopPropagation();}else if(e.key==="ArrowLeft")show(cur-1);else if(e.key==="ArrowRight")show(cur+1);});
+document.addEventListener("keydown",function(e){if(lb.hidden)return;if(e.key==="Escape"){close();e.stopPropagation();}else if(e.key==="ArrowLeft")manual(cur-1);else if(e.key==="ArrowRight")manual(cur+1);else if(e.key===" "&&document.activeElement!==pbtn){e.preventDefault();if(timer)stop();else play();}});
 })();</script>
 <script src="nav.js" defer></script>
 <script src="clubs-foot.js" defer></script>
