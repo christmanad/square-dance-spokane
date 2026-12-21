@@ -295,3 +295,5 @@ main>section:last-of-type{padding-bottom:84px}
  .dropmenu{display:flex;position:static;margin:0;min-width:0;border:0;box-shadow:none;background:transparent;padding:0 0 0 18px}
  .nav nav .dropmenu a{font-size:1.3rem;padding:14px 4px;border-bottom:1px solid var(--line);white-space:normal}
  .nav nav .dropmenu a[aria-current="page"]{padding-left:14px}}
+
+@media (min-width:1301px){.dropmenu{left:0;right:auto}.navdrop ~ .navdrop .dropmenu{left:auto;right:0}}
