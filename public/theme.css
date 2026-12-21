@@ -274,3 +274,26 @@ main>section:last-of-type{padding-bottom:84px}
 /* ---------- quiet motion ---------- */
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}.btn,.send,.sbtn{transition:none}}
 @media print{header.nav,.skyline,footer.foot::before{display:none}}
+
+/* About dropdown in the top menu */
+.navdrop{position:relative;display:inline-flex;align-items:center}
+.dropbtn{font-family:var(--caps);font-weight:700;font-size:1.02rem;letter-spacing:.05em;color:var(--ink);background:none;border:0;border-bottom:3px solid transparent;padding:6px 3px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.dropbtn:hover,.navdrop.open .dropbtn{color:var(--red);border-bottom-color:var(--wash2)}
+.navdrop.hascurrent .dropbtn{color:var(--red);border-bottom:3px double var(--red)}
+.dropbtn:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.caret{transition:transform .15s}.navdrop.open .caret{transform:rotate(180deg)}
+.dropmenu{display:none;position:absolute;right:0;top:100%;margin-top:4px;min-width:13rem;flex-direction:column;background:var(--surface);border:2px solid var(--rule);border-radius:3px;box-shadow:4px 4px 0 var(--rule);padding:6px;z-index:90}
+.navdrop.open .dropmenu{display:flex}
+.nav nav .dropmenu a{font-size:1.02rem;padding:10px 12px;border-bottom:0;white-space:nowrap}
+.nav nav .dropmenu a:hover{background:var(--wash);border-bottom:0}
+.nav nav .dropmenu a[aria-current="page"]{border-bottom:0;background:var(--wash);box-shadow:inset 4px 0 0 var(--red)}
+@media (max-width:1300px){
+ .navdrop{display:block}
+ .dropbtn{display:flex;width:100%;font-size:1.45rem;padding:16px 4px;border-bottom:1px solid var(--line);pointer-events:none;color:var(--ink)}
+ .dropbtn .caret{display:none}
+ .navdrop.hascurrent .dropbtn{border-bottom:1px solid var(--line);color:var(--ink)}
+ .dropmenu{display:flex;position:static;margin:0;min-width:0;border:0;box-shadow:none;background:transparent;padding:0 0 0 18px}
+ .nav nav .dropmenu a{font-size:1.3rem;padding:14px 4px;border-bottom:1px solid var(--line);white-space:normal}
+ .nav nav .dropmenu a[aria-current="page"]{padding-left:14px}}
+
+@media (min-width:1301px){.dropmenu{left:0;right:auto}.navdrop ~ .navdrop .dropmenu{left:auto;right:0}}
