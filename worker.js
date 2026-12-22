@@ -383,6 +383,65 @@ async function sendFile(id, env, kind, download, admin) {
 }
 
 
+/* ================= FAQ PAGE ================= */
+const SEED_FAQ = [{"g": "Getting started", "q": "Do I need a partner?", "a": "No. Many people come on their own, and experienced dancers are happy to dance with newcomers. Singles are always welcome."}, {"g": "Getting started", "q": "Do I need any experience?", "a": "None at all. Lessons start at the very beginning, so all you need is a willingness to have fun and laugh at your mistakes."}, {"g": "Getting started", "q": "What should I wear?", "a": "Dress casually and wear comfortable shoes you can move in. Western wear is fun but never required."}, {"g": "Getting started", "q": "How old do I have to be?", "a": "All ages are welcome. Children under 14 must have a parent/guardian present."}, {"g": "Getting started", "q": "Is square dancing good exercise?", "a": "Yes. A typical night adds up to about 9,000 to 10,000 steps, and because you’re listening and remembering the calls, it exercises your mind too."}, {"g": "Lessons", "q": "When do lessons start?", "a": "Sequential lessons usually start in September and January every year. Some clubs offer different start dates. {NEXT_LESSONS} See the [Learn to dance](learn.html) table for nights, times and locations."}, {"g": "Lessons", "q": "How much do lessons cost?", "a": "Each club sets its own price. The classes listed run about $5 to $7 per lesson, and some clubs offer a discount if a series of lessons is paid in full. Check the [class table](learn.html), or ask the club if a price isn’t listed."}, {"g": "Lessons", "q": "Can I join after lessons have started?", "a": "Lessons build on each other, so it’s best to start at the beginning. Try to come within the first two weeks of a class, and check with the club if you’re later than that."}, {"g": "Lessons", "q": "How long does it take to learn?", "a": "It depends on the club. Lessons are taught in a series, such as the 12-week series at Valley Cross Trailers, so ask the club how long its series runs."}, {"g": "Lessons", "q": "What do Mainstream and Plus mean?", "a": "They are levels of square dancing. Mainstream is the basic program that beginners learn first. Plus builds on Mainstream with additional calls."}, {"g": "Dances & clubs", "q": "What’s the difference between square, round and line dancing, and clogging?", "a": "**Square dancing** is danced in groups of four couples, with a caller telling you which moves to do. **Round dancing** is partner dancing to choreographed routines announced by a cuer. **Line dancing** is done solo, in rows, repeating a pattern of steps. **Clogging** is a lively style that focuses on rhythmic footwork."}, {"g": "Dances & clubs", "q": "Where and when are dances held?", "a": "Each club has its own dance night, usually on the same night each month. Check the [Calendar](calendar.html) page, and confirm with the club before you go, since dates can shift."}, {"g": "Dances & clubs", "q": "How do I find a club near me?", "a": "Browse the [Area Clubs](clubs.html) page, or use the [locations map](clubs.html#halls), then click **Find a dance** in any pin’s pop-up to search for clubs near you."}, {"g": "Dances & clubs", "q": "What is the Fifth Saturday dance?", "a": "In months with five Saturdays, the Spokane Area Council hosts a dance that everyone is welcome to attend."}, {"g": "Dances & clubs", "q": "What is the Summer Festival & Salmon BBQ?", "a": "It’s an August event at the Western Dance Center, hosted by the Western Dance Association."}, {"g": "About the Council", "q": "What is the Spokane Area Council?", "a": "The Council is the Spokane-area governing body for local square, round and other folk dance organizations. We’re part of the Square & Folk Dance Federation of Washington, and this site helps you find lessons, dances and clubs."}, {"g": "About the Council", "q": "I’m a club officer. How do I update my club’s information?", "a": "Sign in on the [club members’ page](/club) with the login the Council gave your club. You can update your club’s information, lesson times and flyers there. Don’t have a login yet? [Contact us](contact.html) and we’ll set one up."}];
+const MAX_FAQ = 60;
+let faqReady = null;
+async function fdb(env) {
+  if (faqReady !== env.DB) {
+    const had = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'faq'").first();
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS faq (id INTEGER PRIMARY KEY AUTOINCREMENT, grp TEXT NOT NULL, q TEXT NOT NULL, a TEXT NOT NULL, pos INTEGER NOT NULL DEFAULT 0)").run();
+    if (!had) {
+      let i = 0;
+      for (const f of SEED_FAQ) await env.DB.prepare("INSERT INTO faq (grp, q, a, pos) VALUES (?, ?, ?, ?)").bind(f.g, f.q, f.a, i++).run();
+    }
+    faqReady = env.DB;
+  }
+  return env.DB;
+}
+async function listFaq(env) {
+  const D = await fdb(env);
+  return ((await D.prepare("SELECT grp AS g, q, a FROM faq ORDER BY pos ASC, id ASC").all()).results || []);
+}
+function faqEsc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+const FAQ_URL = /^(https?:\/\/|mailto:|tel:|\/|#|[a-z0-9_-]+\.html)[^\s"'<>]*$/i;
+function faqAnswerHtml(text) {
+  return String(text).split(/\n\s*\n/).map((para) => {
+    let t = faqEsc(para.trim());
+    t = t.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, label, url) => {
+      if (!FAQ_URL.test(url)) return m;
+      const ext = /^https?:/i.test(url);
+      return '<a href="' + url + '"' + (ext ? ' target="_blank" rel="noopener"' : "") + ">" + label + "</a>";
+    });
+    t = t.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+    t = t.replace(/\{NEXT_LESSONS\}/g, "<!--NEXTL3--><!--/NEXTL3-->");
+    return "<p>" + t.replace(/\n/g, "<br>") + "</p>";
+  }).join("");
+}
+function renderFaq(rows) {
+  const groups = [];
+  rows.forEach((r) => {
+    let g = groups.find((x) => x.name === r.g);
+    if (!g) { g = { name: r.g, items: [] }; groups.push(g); }
+    g.items.push(r);
+  });
+  return groups.map((g) => '<div class="faqgroup"><h3>' + faqEsc(g.name) + "</h3>\n" + g.items.map((r) => '<details class="faq"><summary>' + faqEsc(r.q) + '</summary><div class="ans">' + faqAnswerHtml(r.a) + "</div></details>").join("\n") + "\n</div>").join("\n");
+}
+function fillFaq(html, rows) {
+  if (!rows || !rows.length) return html;
+  return html.replace(/(<!--FAQ-START-->)[\s\S]*?(<!--FAQ-END-->)/, (m, a, b) => a + renderFaq(rows) + b);
+}
+function parseFaq(list) {
+  if (!Array.isArray(list) || !list.length || list.length > MAX_FAQ) return { error: "Please keep between 1 and " + MAX_FAQ + " questions." };
+  const out = [];
+  for (const f of list) {
+    const g = clean(f && f.g, 60), q = clean(f && f.q, 200), a = String((f && f.a) || "").replace(/\r/g, "").trim().slice(0, 4000);
+    if (!g || !q || !a) return { error: "Every question needs a group, a question and an answer." };
+    out.push({ g, q, a });
+  }
+  return { list: out };
+}
+
 /* ================= PHOTO GALLERY ================= */
 const MAX_PHOTOS = 400, MAX_PHOTO_BYTES = 8 * 1024 * 1024, MAX_THUMB_BYTES = 1024 * 1024;
 const PHOTO_TYPES = { "image/jpeg": 1, "image/png": 1, "image/webp": 1 };
@@ -726,7 +785,7 @@ async function homeFaqPage(request, env, p) {
   const asset = await getAsset(request, env, p);
   if (!asset.ok) return asset;
   let html = await asset.text();
-  try { html = fillHomeFaq(html, await listLessons(env), await listClubs(env), todayPacific()); } catch (e) { console.error("Home/FAQ page: showing the saved copy. " + e.message); }
+  try { try { html = fillFaq(html, await listFaq(env)); } catch (e) { console.error("FAQ: showing the saved copy. " + e.message); } html = fillHomeFaq(html, await listLessons(env), await listClubs(env), todayPacific()); } catch (e) { console.error("Home/FAQ page: showing the saved copy. " + e.message); }
   return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache" } });
 }
 
@@ -1638,6 +1697,16 @@ export default {
       await env.FLYERS.delete("v:" + m[1]);
       return json({ ok: true });
     }
+    if (path === "/api/admin/faq" && (request.method === "GET" || request.method === "PUT")) {
+      const bad = await checkAuth(request, env); if (bad) return bad;
+      if (request.method === "GET") return json(await listFaq(env), 200, { "cache-control": "no-store" });
+      let b; try { b = JSON.parse(await request.text()); } catch (e) { b = null; }
+      const p = parseFaq(b && b.faq); if (p.error) return json({ error: p.error }, 400);
+      const D = await fdb(env);
+      const stmts = [D.prepare("DELETE FROM faq")].concat(p.list.map((f, i) => D.prepare("INSERT INTO faq (grp, q, a, pos) VALUES (?, ?, ?, ?)").bind(f.g, f.q, f.a, i)));
+      await D.batch(stmts);
+      return json({ ok: true });
+    }
     if (path === "/api/photos" && request.method === "GET") {
       return json(await listPhotos(env), 200, { "cache-control": "public, max-age=30" });
     }
@@ -1798,6 +1867,15 @@ nav.tabs .badge{margin-left:2px;padding:0 7px}
 <p class="hint">Change a caption and tap Save, or tap Delete to take a picture down. New pictures appear first on the page.</p>
 </section>
 
+<section class="card" id="faqCard">
+<h2>FAQ page</h2>
+<p class="hint" style="margin-top:0">Edit the questions and answers on the FAQ page. Questions with the same group name are shown together under that heading. Press <b>Save FAQ</b> when you are done.</p>
+<div id="faqList"><p class="hint">Loading...</p></div>
+<p style="margin:14px 0 0"><button id="faqAdd" class="light" type="button">Add a question</button> <button id="faqSave" type="button">Save FAQ</button></p>
+<div class="msg" id="faqMsg" hidden></div>
+<p class="hint"><b>Formatting:</b> leave a blank line between paragraphs. Put two stars around words to make them bold, like **this**. Make a link like [Learn to dance](learn.html) or [our website](https://example.org). Type {NEXT_LESSONS} where you want the sentence about when the current classes start (it fills itself in from the Learn page).</p>
+</section>
+
 <section class="card" id="clubsCard">
 <h2>Clubs</h2>
 <div id="clubsList"><p class="hint">Loading...</p></div>
@@ -1927,9 +2005,30 @@ var row=e.target.closest(".item");if(!row)return;var id=row.getAttribute("data-i
 if(e.target.closest(".gsave")){var b=e.target.closest(".gsave");b.disabled=true;api("/api/admin/photos/"+id,{method:"PUT",headers:{"content-type":"application/json"},body:JSON.stringify({caption:row.querySelector(".gc").value})}).then(function(){b.textContent="Saved";setTimeout(function(){b.textContent="Save";b.disabled=false;},1200);}).catch(function(er){alert(er.message);b.disabled=false;});}
 if(e.target.closest(".gdel")){if(!confirm("Delete this picture from the gallery?"))return;api("/api/admin/photos/"+id,{method:"DELETE"}).then(function(){row.remove();if(!$("gList").querySelector(".item"))drawPhotos([]);}).catch(function(er){alert(er.message);});}
 });
+var faqRows=[];
+function faqDraw(){
+var groups=[];faqRows.forEach(function(r){if(r.g&&groups.indexOf(r.g)<0)groups.push(r.g);});
+$("faqList").innerHTML='<datalist id="faqGroups">'+groups.map(function(g){return '<option value="'+esc(g)+'">';}).join("")+'</datalist>'+faqRows.map(function(r,i){
+return '<div class="item faqrow" data-i="'+i+'" style="display:block"><div class="row"><div><label for="fg'+i+'">Group</label><input id="fg'+i+'" class="fg" list="faqGroups" maxlength="60" value="'+esc(r.g)+'"></div><div><label for="fq'+i+'">Question</label><input id="fq'+i+'" class="fq" maxlength="200" value="'+esc(r.q)+'"></div></div>'+
+'<label for="fa'+i+'">Answer</label><textarea id="fa'+i+'" class="fa" rows="5" maxlength="4000">'+esc(r.a)+'</textarea>'+
+'<p style="margin:8px 0 0"><button class="light small fup" type="button"'+(i===0?' disabled':'')+'>Move up</button> <button class="light small fdn" type="button"'+(i===faqRows.length-1?' disabled':'')+'>Move down</button> <button class="light small del fdel" type="button">Delete</button></p></div>';}).join("");
+}
+function faqCollect(){var rows=document.querySelectorAll("#faqList .faqrow");return Array.prototype.map.call(rows,function(r){return {g:r.querySelector(".fg").value,q:r.querySelector(".fq").value,a:r.querySelector(".fa").value};});}
+function loadFaq(){return api("/api/admin/faq").then(function(d){faqRows=d;faqDraw();}).catch(function(){$("faqList").innerHTML='<p class="hint">Could not load the FAQ.</p>';});}
+$("faqAdd").addEventListener("click",function(){faqRows=faqCollect();faqRows.push({g:faqRows.length?faqRows[faqRows.length-1].g:"General",q:"",a:""});faqDraw();var q=document.querySelectorAll("#faqList .fq");q[q.length-1].focus();});
+$("faqList").addEventListener("click",function(e){
+var row=e.target.closest(".faqrow");if(!row)return;var i=+row.getAttribute("data-i");faqRows=faqCollect();
+if(e.target.closest(".fup")&&i>0){var t=faqRows[i];faqRows[i]=faqRows[i-1];faqRows[i-1]=t;faqDraw();}
+else if(e.target.closest(".fdn")&&i<faqRows.length-1){var t2=faqRows[i];faqRows[i]=faqRows[i+1];faqRows[i+1]=t2;faqDraw();}
+else if(e.target.closest(".fdel")){if(!confirm("Delete this question?"))return;faqRows.splice(i,1);faqDraw();}
+});
+$("faqSave").addEventListener("click",function(){
+var rows=faqCollect(),b=$("faqSave");b.disabled=true;
+api("/api/admin/faq",{method:"PUT",headers:{"content-type":"application/json"},body:JSON.stringify({faq:rows})}).then(function(){show($("faqMsg"),"Saved. The FAQ page is updated.","ok");faqRows=rows;b.disabled=false;}).catch(function(er){show($("faqMsg"),er.message,"err");b.disabled=false;});
+});
 function unlock(){
 $("loginMsg").hidden=true;
-load().then(loadClubs).then(loadMe).then(loadPhotos).catch(function(e){sessionStorage.removeItem("fpw");$("login").hidden=false;$("app").hidden=true;show($("loginMsg"),e.message,"err");});
+load().then(loadClubs).then(loadMe).then(loadPhotos).then(loadFaq).catch(function(e){sessionStorage.removeItem("fpw");$("login").hidden=false;$("app").hidden=true;show($("loginMsg"),e.message,"err");});
 }
 $("go").addEventListener("click",function(){pw=$("pw").value;sessionStorage.setItem("fpw",pw);unlock();});
 $("showpw").addEventListener("click",function(){var h=$("pw").type==="password";$("pw").type=h?"text":"password";this.textContent=h?"Hide":"Show";this.setAttribute("aria-pressed",h?"true":"false");});
