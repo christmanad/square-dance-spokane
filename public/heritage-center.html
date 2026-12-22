@@ -156,6 +156,17 @@ footer.foot{padding:44px 0 30px}
 .forms .ft{font-family:var(--serif);font-weight:800;font-size:1.3rem;color:var(--ink)}
 .forms .fd{color:var(--muted);line-height:1.5;flex:1}
 .forms .btn{align-self:flex-start;padding:8px 16px;font-size:.95rem}
+.hfig a,.hgal a{display:block;cursor:zoom-in}.hfig a:focus-visible{outline:3px solid var(--gold);outline-offset:-3px}
+.lb{position:fixed;inset:0;z-index:1000;background:#140a28;display:flex;align-items:center;justify-content:center;padding:64px 64px 16px;touch-action:pan-y}
+.lb[hidden]{display:none}
+.lbf{margin:0;display:flex;flex-direction:column;align-items:center;gap:10px;width:100%;height:100%}
+.lbf img{outline:0;flex:1 1 auto;min-height:0;width:100%;height:100%;object-fit:contain;background:transparent;border:0;box-shadow:none;border-radius:0}
+.lbf figcaption{flex:0 0 auto;color:#f1e8ff;text-align:center;font-size:1.05rem;max-width:60ch}
+.lbx,.lbn{position:absolute;background:rgba(255,255,255,.14);color:#fff;border:2px solid #fff;border-radius:50%;width:48px;height:48px;font-size:1.9rem;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0 0 4px}
+.lbx{top:12px;right:12px}.lbp{left:10px;top:50%;transform:translateY(-50%)}.lbnx{right:10px;top:50%;transform:translateY(-50%)}
+.lbc{position:absolute;top:22px;left:16px;color:#f1e8ff;font-weight:700}
+.lbx:hover,.lbn:hover{background:rgba(255,255,255,.3)}.lbx:focus-visible,.lbn:focus-visible{outline:3px solid var(--gold)}
+@media (max-width:640px){.lb{padding:64px 10px 70px}.lbp,.lbnx{top:auto;bottom:10px;transform:none}.lbp{left:calc(50% - 60px)}.lbnx{right:calc(50% - 60px)}}
 </style>
 <link rel="stylesheet" href="theme.css">
 </head>
@@ -176,34 +187,34 @@ footer.foot{padding:44px 0 30px}
 <p>It began in September 1979, funded by profits from the 1979 State Festival, which the Mt. Baker Council hosted. Memorial donations, gifts from dancers, festivals and Federation funds have supported it since. It was first housed in Kennewick, and in 2004 it moved to the North Spokane Dance Center. A board of trustees runs it. The board includes four at-large dancers, four past Federation presidents and a representative from each Federation council.</p>
 <h2 class="hh">What you can see</h2>
 <div class="hfig">
-<figure><img src="heritage-doll-case.jpg" width="768" height="526" alt="A wooden display case with four shelves of dolls dressed in square dance outfits" loading="lazy"><figcaption><strong>The doll case.</strong> Dolls dressed in the outfits of each Washington State Festival year, made by Beth Barnes.</figcaption></figure>
-<figure><img src="heritage-national-2012.jpg" width="726" height="430" alt="A display of two dolls in red and white square dance outfits with a ribbon, a pin and a silver apple" loading="lazy"><figcaption><strong>National Convention 2012.</strong> Memorabilia from the 2012 National Square Dance Convention in Spokane, with two dolls in the convention outfits.</figcaption></figure>
+<figure><a href="heritage-doll-case.jpg" class="hzoom"><img src="heritage-doll-case.jpg" width="768" height="526" alt="A wooden display case with four shelves of dolls dressed in square dance outfits" loading="lazy"></a><figcaption><strong>The doll case.</strong> Dolls dressed in the outfits of each Washington State Festival year, made by Beth Barnes.</figcaption></figure>
+<figure><a href="heritage-national-2012.jpg" class="hzoom"><img src="heritage-national-2012.jpg" width="726" height="430" alt="A display of two dolls in red and white square dance outfits with a ribbon, a pin and a silver apple" loading="lazy"></a><figcaption><strong>National Convention 2012.</strong> Memorabilia from the 2012 National Square Dance Convention in Spokane, with two dolls in the convention outfits.</figcaption></figure>
 </div>
 <p><strong>Dangles.</strong> The Heritage Center also keeps a collection of &ldquo;dangles,&rdquo; the humorous dance badges dancers earn for unusual dance locations or stunts. Sign the guestbook with your address when you visit and you can receive a dangle of your own.</p>
 <h2 class="hh">Photo gallery</h2>
-<p>Tap a photo to see it larger.</p>
+<p>Tap a photo to see it larger, then swipe or use the arrows to move through the pictures.</p>
 <div class="hgal">
-<figure><a href="heritage-banner.jpg" target="_blank" rel="noopener"><img src="heritage-banner.jpg" width="640" height="477" alt="Green banner reading Washington State Square Dance Federation Heritage Center, with two house drawings and the state seal" loading="lazy"></a><figcaption>The Heritage Center banner.</figcaption></figure>
-<figure><a href="heritage-room.jpg" target="_blank" rel="noopener"><img src="heritage-room.jpg" width="640" height="480" alt="A room of wooden display cases and wall plaques, with a table of binders in front" loading="lazy"></a><figcaption>Inside the Heritage Center: display cases, plaques and archive binders.</figcaption></figure>
-<figure><a href="heritage-memorial-board.jpg" target="_blank" rel="noopener"><img src="heritage-memorial-board.jpg" width="640" height="477" alt="A long wall of small engraved name plaques, with a display table in front" loading="lazy"></a><figcaption>The Memorial Board, with engraved plaques honoring dancers.</figcaption></figure>
-<figure><a href="heritage-past-presidents.jpg" target="_blank" rel="noopener"><img src="heritage-past-presidents.jpg" width="640" height="477" alt="A row of framed portrait photographs of dancing couples above a doorway, each with a name plaque" loading="lazy"></a><figcaption>Portraits of past Federation presidents.</figcaption></figure>
-<figure><a href="heritage-resource-library.jpg" target="_blank" rel="noopener"><img src="heritage-resource-library.jpg" width="640" height="480" alt="A corner of glass-fronted shelves full of bound books and binders" loading="lazy"></a><figcaption>The resource library.</figcaption></figure>
-<figure><a href="heritage-scrapbooks.jpg" target="_blank" rel="noopener"><img src="heritage-scrapbooks.jpg" width="640" height="477" alt="Shelves of Washington State history scrapbooks behind glass, with a handwritten sign inviting visitors to look at them" loading="lazy"></a><figcaption>State scrapbooks, free to look through.</figcaption></figure>
-<figure><a href="heritage-scrapbooks-case.jpg" target="_blank" rel="noopener"><img src="heritage-scrapbooks-case.jpg" width="640" height="480" alt="A glass-fronted cabinet of white scrapbook volumes with a handwritten sign inviting visitors to look at them" loading="lazy"></a><figcaption>The case of Washington State scrapbooks.</figcaption></figure>
-<figure><a href="heritage-memorabilia.jpg" target="_blank" rel="noopener"><img src="heritage-memorabilia.jpg" width="640" height="480" alt="Wooden display cases holding a record player, a typewriter, award plaques and a binder labeled McNutt Award" loading="lazy"></a><figcaption>Memorabilia and awards, including the McNutt Award binder.</figcaption></figure>
-<figure><a href="heritage-float-replica.jpg" target="_blank" rel="noopener"><img src="heritage-float-replica.jpg" width="640" height="477" alt="A model red truck pulling a float with black silhouettes of square dancers, in a glass case" loading="lazy"></a><figcaption>Replica of the Bucks and Does square dance float, 1959&ndash;75.</figcaption></figure>
-<figure><a href="heritage-walla-walla-hi-stepper.jpg" target="_blank" rel="noopener"><img style="object-position:center 20%" src="heritage-walla-walla-hi-stepper.jpg" width="563" height="755" alt="A large cutout picture of a smiling square dance couple in front of a red barn" loading="lazy"></a><figcaption>A vintage dancing couple cutout, donated by the Walla Walla Hi-Steppers.</figcaption></figure>
-<figure><a href="heritage-national-2012-case.jpg" target="_blank" rel="noopener"><img src="heritage-national-2012-case.jpg" width="640" height="477" alt="A glass case with two dolls in red and white square dance outfits, a pewter apple, an Eiffel Tower model and convention programs" loading="lazy"></a><figcaption>National Convention memorabilia, with dolls in the 2012 convention outfits.</figcaption></figure>
-<figure><a href="heritage-festival-dolls.jpg" target="_blank" rel="noopener"><img src="heritage-festival-dolls.jpg" width="640" height="480" alt="A wooden case with four shelves of dolls in square dance outfits" loading="lazy"></a><figcaption>Dolls dressed for each Washington State Festival.</figcaption></figure>
-<figure><a href="heritage-blue-mountain.jpg" target="_blank" rel="noopener"><img src="heritage-blue-mountain.jpg" width="640" height="477" alt="A glass case labeled Blue Mountain holding a signed blue quilt, a mug, pins and keepsakes" loading="lazy"></a><figcaption>Blue Mountain Council display, with a signed quilt.</figcaption></figure>
-<figure><a href="heritage-central.jpg" target="_blank" rel="noopener"><img src="heritage-central.jpg" width="640" height="477" alt="A shelf with a cap, trophies, framed photographs, a dancer figurine pair and a framed festival poster" loading="lazy"></a><figcaption>Central Council display: trophies, framed photographs and keepsakes.</figcaption></figure>
-<figure><a href="heritage-central-puget-sound.jpg" target="_blank" rel="noopener"><img src="heritage-central-puget-sound.jpg" width="640" height="477" alt="A case labeled Central Puget Sound with dolls in dance outfits, a white teddy bear, a basket and old photographs of dance crowds" loading="lazy"></a><figcaption>Central Puget Sound Council display.</figcaption></figure>
-<figure><a href="heritage-evergreen.jpg" target="_blank" rel="noopener"><img src="heritage-evergreen.jpg" width="640" height="477" alt="A case of Evergreen Council items: festival posters, framed pieces, club banners and a wooden model airplane" loading="lazy"></a><figcaption>Evergreen Council display.</figcaption></figure>
-<figure><a href="heritage-north-central.jpg" target="_blank" rel="noopener"><img src="heritage-north-central.jpg" width="640" height="480" alt="A glass case labeled North Central with photo albums, records and framed pieces" loading="lazy"></a><figcaption>North Central Council display.</figcaption></figure>
-<figure><a href="heritage-north-olympic.jpg" target="_blank" rel="noopener"><img src="heritage-north-olympic.jpg" width="640" height="477" alt="A case labeled North Olympic with a trophy, club banners, shirts and a scrapbook" loading="lazy"></a><figcaption>North Olympic Council display.</figcaption></figure>
-<figure><a href="heritage-souwester.jpg" target="_blank" rel="noopener"><img src="heritage-souwester.jpg" width="640" height="477" alt="A case labeled Sou&rsquo;wester with mugs, carved figures, a plaque and a festival banner" loading="lazy"></a><figcaption>Sou&rsquo;wester Council display.</figcaption></figure>
-<figure><a href="heritage-badges-rainier-souwester.jpg" target="_blank" rel="noopener"><img src="heritage-badges-rainier-souwester.jpg" width="640" height="477" alt="Two tall boards covered in club and festival badges, labeled Rainier Council and Sou&rsquo;wester" loading="lazy"></a><figcaption>Badge boards from the Rainier and Sou&rsquo;wester Councils.</figcaption></figure>
-<figure><a href="heritage-badges-central-area.jpg" target="_blank" rel="noopener"><img src="heritage-badges-central-area.jpg" width="640" height="477" alt="Tall badge boards labeled Central Area, covered with club and festival badges" loading="lazy"></a><figcaption>Badge boards from the Central Area.</figcaption></figure>
+<figure><a href="heritage-banner.jpg"><img src="heritage-banner.jpg" width="640" height="477" alt="Green banner reading Washington State Square Dance Federation Heritage Center, with two house drawings and the state seal" loading="lazy"></a><figcaption>The Heritage Center banner.</figcaption></figure>
+<figure><a href="heritage-room.jpg"><img src="heritage-room.jpg" width="640" height="480" alt="A room of wooden display cases and wall plaques, with a table of binders in front" loading="lazy"></a><figcaption>Inside the Heritage Center: display cases, plaques and archive binders.</figcaption></figure>
+<figure><a href="heritage-memorial-board.jpg"><img src="heritage-memorial-board.jpg" width="640" height="477" alt="A long wall of small engraved name plaques, with a display table in front" loading="lazy"></a><figcaption>The Memorial Board, with engraved plaques honoring dancers.</figcaption></figure>
+<figure><a href="heritage-past-presidents.jpg"><img src="heritage-past-presidents.jpg" width="640" height="477" alt="A row of framed portrait photographs of dancing couples above a doorway, each with a name plaque" loading="lazy"></a><figcaption>Portraits of past Federation presidents.</figcaption></figure>
+<figure><a href="heritage-resource-library.jpg"><img src="heritage-resource-library.jpg" width="640" height="480" alt="A corner of glass-fronted shelves full of bound books and binders" loading="lazy"></a><figcaption>The resource library.</figcaption></figure>
+<figure><a href="heritage-scrapbooks.jpg"><img src="heritage-scrapbooks.jpg" width="640" height="477" alt="Shelves of Washington State history scrapbooks behind glass, with a handwritten sign inviting visitors to look at them" loading="lazy"></a><figcaption>State scrapbooks, free to look through.</figcaption></figure>
+<figure><a href="heritage-scrapbooks-case.jpg"><img src="heritage-scrapbooks-case.jpg" width="640" height="480" alt="A glass-fronted cabinet of white scrapbook volumes with a handwritten sign inviting visitors to look at them" loading="lazy"></a><figcaption>The case of Washington State scrapbooks.</figcaption></figure>
+<figure><a href="heritage-memorabilia.jpg"><img src="heritage-memorabilia.jpg" width="640" height="480" alt="Wooden display cases holding a record player, a typewriter, award plaques and a binder labeled McNutt Award" loading="lazy"></a><figcaption>Memorabilia and awards, including the McNutt Award binder.</figcaption></figure>
+<figure><a href="heritage-float-replica.jpg"><img src="heritage-float-replica.jpg" width="640" height="477" alt="A model red truck pulling a float with black silhouettes of square dancers, in a glass case" loading="lazy"></a><figcaption>Replica of the Bucks and Does square dance float, 1959&ndash;75.</figcaption></figure>
+<figure><a href="heritage-walla-walla-hi-stepper.jpg"><img style="object-position:center 20%" src="heritage-walla-walla-hi-stepper.jpg" width="563" height="755" alt="A large cutout picture of a smiling square dance couple in front of a red barn" loading="lazy"></a><figcaption>A vintage dancing couple cutout, donated by the Walla Walla Hi-Steppers.</figcaption></figure>
+<figure><a href="heritage-national-2012-case.jpg"><img src="heritage-national-2012-case.jpg" width="640" height="477" alt="A glass case with two dolls in red and white square dance outfits, a pewter apple, an Eiffel Tower model and convention programs" loading="lazy"></a><figcaption>National Convention memorabilia, with dolls in the 2012 convention outfits.</figcaption></figure>
+<figure><a href="heritage-festival-dolls.jpg"><img src="heritage-festival-dolls.jpg" width="640" height="480" alt="A wooden case with four shelves of dolls in square dance outfits" loading="lazy"></a><figcaption>Dolls dressed for each Washington State Festival.</figcaption></figure>
+<figure><a href="heritage-blue-mountain.jpg"><img src="heritage-blue-mountain.jpg" width="640" height="477" alt="A glass case labeled Blue Mountain holding a signed blue quilt, a mug, pins and keepsakes" loading="lazy"></a><figcaption>Blue Mountain Council display, with a signed quilt.</figcaption></figure>
+<figure><a href="heritage-central.jpg"><img src="heritage-central.jpg" width="640" height="477" alt="A shelf with a cap, trophies, framed photographs, a dancer figurine pair and a framed festival poster" loading="lazy"></a><figcaption>Central Council display: trophies, framed photographs and keepsakes.</figcaption></figure>
+<figure><a href="heritage-central-puget-sound.jpg"><img src="heritage-central-puget-sound.jpg" width="640" height="477" alt="A case labeled Central Puget Sound with dolls in dance outfits, a white teddy bear, a basket and old photographs of dance crowds" loading="lazy"></a><figcaption>Central Puget Sound Council display.</figcaption></figure>
+<figure><a href="heritage-evergreen.jpg"><img src="heritage-evergreen.jpg" width="640" height="477" alt="A case of Evergreen Council items: festival posters, framed pieces, club banners and a wooden model airplane" loading="lazy"></a><figcaption>Evergreen Council display.</figcaption></figure>
+<figure><a href="heritage-north-central.jpg"><img src="heritage-north-central.jpg" width="640" height="480" alt="A glass case labeled North Central with photo albums, records and framed pieces" loading="lazy"></a><figcaption>North Central Council display.</figcaption></figure>
+<figure><a href="heritage-north-olympic.jpg"><img src="heritage-north-olympic.jpg" width="640" height="477" alt="A case labeled North Olympic with a trophy, club banners, shirts and a scrapbook" loading="lazy"></a><figcaption>North Olympic Council display.</figcaption></figure>
+<figure><a href="heritage-souwester.jpg"><img src="heritage-souwester.jpg" width="640" height="477" alt="A case labeled Sou&rsquo;wester with mugs, carved figures, a plaque and a festival banner" loading="lazy"></a><figcaption>Sou&rsquo;wester Council display.</figcaption></figure>
+<figure><a href="heritage-badges-rainier-souwester.jpg"><img src="heritage-badges-rainier-souwester.jpg" width="640" height="477" alt="Two tall boards covered in club and festival badges, labeled Rainier Council and Sou&rsquo;wester" loading="lazy"></a><figcaption>Badge boards from the Rainier and Sou&rsquo;wester Councils.</figcaption></figure>
+<figure><a href="heritage-badges-central-area.jpg"><img src="heritage-badges-central-area.jpg" width="640" height="477" alt="Tall badge boards labeled Central Area, covered with club and festival badges" loading="lazy"></a><figcaption>Badge boards from the Central Area.</figcaption></figure>
 </div>
 <h2 class="hh">Support the Heritage Center</h2>
 <p>Gifts of objects, memorials and money keep the collection growing. Download the form that fits, fill it in and send it to the address on the form. Each form is a one-page PDF.</p>
@@ -270,6 +281,30 @@ document.addEventListener("keydown",function(e){if(e.key==="Escape"&&n.classList
 window.addEventListener("resize",function(){if(window.innerWidth>1300)set(false);});
 })();
 </script>
+<div class="lb" id="lb" hidden role="dialog" aria-modal="true" aria-label="Photo viewer">
+<span class="lbc" id="lbC" aria-live="polite"></span>
+<button type="button" class="lbx" id="lbX" aria-label="Close">&times;</button>
+<button type="button" class="lbn lbp" id="lbP" aria-label="Previous photo">&lsaquo;</button>
+<figure class="lbf"><img id="lbImg" alt=""><figcaption id="lbCap"></figcaption></figure>
+<button type="button" class="lbn lbnx" id="lbN" aria-label="Next photo">&rsaquo;</button>
+</div>
+<script>(function(){
+var items=[].slice.call(document.querySelectorAll(".hfig a.hzoom, .hgal a")),lb=document.getElementById("lb"),img=document.getElementById("lbImg"),cap=document.getElementById("lbCap"),cnt=document.getElementById("lbC"),cur=0,last=null;
+if(!items.length)return;
+function info(a){var i=a.querySelector("img"),f=a.closest("figure"),c=f&&f.querySelector("figcaption");return{src:a.getAttribute("href"),alt:i?i.alt:"",cap:c?c.textContent:""};}
+function show(n){cur=(n+items.length)%items.length;var p=info(items[cur]);img.src=p.src;img.alt=p.alt;cap.textContent=p.cap;cnt.textContent=(cur+1)+" of "+items.length;var nx=new Image();nx.src=info(items[(cur+1)%items.length]).src;}
+function open(n,a){last=a;show(n);lb.hidden=false;document.body.style.overflow="hidden";document.getElementById("lbX").focus();}
+function close(){lb.hidden=true;img.removeAttribute("src");document.body.style.overflow="";if(last)last.focus();}
+items.forEach(function(a,n){a.addEventListener("click",function(e){e.preventDefault();open(n,a);});});
+document.getElementById("lbX").addEventListener("click",close);
+document.getElementById("lbP").addEventListener("click",function(){show(cur-1);});
+document.getElementById("lbN").addEventListener("click",function(){show(cur+1);});
+lb.addEventListener("click",function(e){if(e.target===lb)close();});
+document.addEventListener("keydown",function(e){if(lb.hidden)return;if(e.key==="Escape")close();else if(e.key==="ArrowLeft")show(cur-1);else if(e.key==="ArrowRight")show(cur+1);});
+var sx=null,sy=null;
+lb.addEventListener("touchstart",function(e){if(e.touches.length===1){sx=e.touches[0].clientX;sy=e.touches[0].clientY;}else sx=null;},{passive:true});
+lb.addEventListener("touchend",function(e){if(sx===null)return;var t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;sx=null;if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)*1.5)show(dx<0?cur+1:cur-1);},{passive:true});
+})();</script>
 <script src="nav.js" defer></script>
 <script src="clubs-foot.js" defer></script>
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "4c01379620034519bcefa1702b7c14d2"}'></script><!-- End Cloudflare Web Analytics -->
