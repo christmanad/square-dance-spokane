@@ -449,8 +449,8 @@ var halls=[
 var cardEls=document.querySelectorAll("#clubGrid .club");
 halls.forEach(function(h){h.clubs=[];cardEls.forEach(function(c){
 if((" "+(c.getAttribute("data-halls")||"")+" ").indexOf(" "+h.id+" ")<0)return;
-var t=c.getAttribute("data-type")||"",nm=c.querySelector("h3").textContent;
-h.clubs.push({n:nm+(t==="round"?" (rounds)":""),i:c.id});});});
+var t=c.getAttribute("data-type")||"",h3=c.querySelector("h3").cloneNode(true),sr=h3.querySelector(".sr");if(sr)sr.remove();var nm=h3.textContent.trim(),st=c.getAttribute("data-site")||"";
+h.clubs.push({n:nm+(t==="round"?" (rounds)":""),i:c.id,s:/^https?:\/\//i.test(st)?st:""});});});
 var pinsG=document.getElementById("mapPins"),pop=document.getElementById("mapPop"),mchips=document.getElementById("mapChips"),msvg=document.getElementById("mapSvg"),mbox=document.getElementById("mapBox");
 if(pinsG&&pop&&mchips&&msvg&&mbox){
 var cur=null;
@@ -481,7 +481,7 @@ mchips.querySelectorAll(".chip").forEach(function(c){c.setAttribute("aria-presse
 var q=encodeURIComponent((h.name+", "+h.addr+", "+h.city).replace("&amp;","&"));
 var oc=h.own&&document.getElementById("club-"+h.own),os=oc&&oc.getAttribute("data-site"),hname=os?'<a href="'+os.replace(/&/g,"&amp;").replace(/"/g,"&quot;")+'" target="_blank" rel="noopener" title="Visit the club website">'+h.name+'<span class="sr"> (club website, opens in a new tab)</span></a>':h.name;
 pop.setAttribute("aria-label",h.name.replace("&amp;","&"));
-pop.innerHTML='<button type="button" class="popx" aria-label="Close">×</button><div class="popin"><h3>'+hname+'</h3><p><a class="addrlink" href="https://www.google.com/maps/search/?api=1&amp;query='+q+'" target="_blank" rel="noopener">'+h.addr+'<br>'+h.city+'</a></p>'+(h.note?'<p>'+h.note+'</p>':'')+(h.clubs.length?'<p>Clubs: '+h.clubs.map(function(c){return '<a href="#'+c.i.replace(/[^a-z0-9-]/g,"")+'">'+c.n.replace(/&/g,"&amp;").replace(/</g,"&lt;")+'</a>';}).join(", ")+'</p>':'')+'<p><a href="https://www.google.com/maps/search/?api=1&amp;query='+q+'" target="_blank" rel="noopener">Get directions</a></p><p><a href="find-a-dance.html" target="_blank" rel="noopener" class="findlink">Find a dance</a></p></div>';
+pop.innerHTML='<button type="button" class="popx" aria-label="Close">×</button><div class="popin"><h3>'+hname+'</h3><p><a class="addrlink" href="https://www.google.com/maps/search/?api=1&amp;query='+q+'" target="_blank" rel="noopener">'+h.addr+'<br>'+h.city+'</a></p>'+(h.note?'<p>'+h.note+'</p>':'')+(h.clubs.length?'<p>Clubs: '+h.clubs.map(function(c){var nn=c.n.replace(/&/g,"&amp;").replace(/</g,"&lt;");return c.s?'<a href="'+c.s.replace(/&/g,"&amp;").replace(/"/g,"&quot;")+'" target="_blank" rel="noopener">'+nn+'<span class="sr"> (website, opens in a new tab)</span></a>':'<a href="#'+c.i.replace(/[^a-z0-9-]/g,"")+'">'+nn+'</a>';}).join(", ")+'</p>':'')+'<p><a href="https://www.google.com/maps/search/?api=1&amp;query='+q+'" target="_blank" rel="noopener">Get directions</a></p><p><a href="find-a-dance.html" target="_blank" rel="noopener" class="findlink">Find a dance</a></p></div>';
 pop.hidden=false;
 // keep the close button outside the scrolling area
 var x=pop.querySelector(".popx"),inner=pop.querySelector(".popin");pop.insertBefore(inner,x);pop.appendChild(x);
