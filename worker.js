@@ -721,13 +721,30 @@ async function saveLessons(env, clubId, list) {
     await D.prepare("INSERT INTO lessons (club, dow, starts, time, cls, hall, other, cost, deal, kind) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(clubId, l.dow, l.starts, l.time, l.cls, l.hall, l.other, l.cost, l.deal, l.kind).run();
   }
 }
+/* Learn page order: night of the week, then starting date, then club name.
+   The starting date is typed text ("from Jan 13", "January"), so it is read as a month and an optional day.
+   A date a month or two in the past still counts as this season; classes with no readable date go last on their night. */
+const MONTH_NAMES = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+function lessonStartKey(starts, today) {
+  const m = String(starts || "").toLowerCase().match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s*(\d{1,2})?\b/);
+  if (!m) return 99999;
+  const mon = MONTH_NAMES.indexOf(m[1]), day = m[2] ? Math.min(31, parseInt(m[2], 10)) : 1;
+  const nowMon = parseInt(String(today || todayPacific()).slice(5, 7), 10) - 1;
+  const ahead = (mon - (nowMon - 2) + 24) % 12; /* months after two months ago */
+  return ahead * 100 + day;
+}
+function sortedLessons(lessons, names, today) {
+  const nm = (id) => String((names && names[id]) || id).toLowerCase().replace(/^the\s+/, "");
+  return lessons.slice().sort((a, b) =>
+    (a.dow - b.dow) || (lessonStartKey(a.starts, today) - lessonStartKey(b.starts, today)) || nm(a.club).localeCompare(nm(b.club)) || ((a.id || 0) - (b.id || 0)));
+}
 function renderLessons(lessons, clubs) {
   const names = {}, hallById = {};
   const sites = {};
   clubs.forEach((c) => { names[c.id] = c.name; if (c.site) sites[c.id] = c.site; });
   HALLS.forEach((h) => { hallById[h.id] = h; });
   let rows = "";
-  lessons.filter((l) => names[l.club]).forEach((l) => {
+  sortedLessons(lessons.filter((l) => names[l.club]), names).forEach((l) => {
     const h = hallById[l.hall];
     const where = h ? hesc(h.name) + "<br>" + dirLink(hallQuery(h), h.street + ", " + h.short, "", "Get directions to " + h.name) : l.other ? dirLink(l.other, l.other, "", "Get directions to " + l.other) : "Ask the club";
     rows += '<tr data-kind="' + lessonKind(l) + '"><td data-label="Night">' + DOWS[l.dow] + (l.starts ? ", " + hesc(l.starts) : "") + (l.time ? "<br>" + hesc(l.time) : "") + "</td>" +
