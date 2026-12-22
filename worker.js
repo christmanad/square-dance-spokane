@@ -1791,6 +1791,7 @@ nav.tabs .badge{margin-left:2px;padding:0 7px}
 <a href="#addCard">Add flyer</a>
 <a href="#liveCard">Live flyers</a>
 <a href="#galCard">Gallery</a>
+<a href="#faqCard">FAQ</a>
 <a href="#clubsCard">Clubs</a>
 <a href="#emailCard">Daily email</a>
 <a href="#loginCard">My login</a>
