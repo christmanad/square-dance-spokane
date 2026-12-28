@@ -1922,9 +1922,11 @@ ${FONTS_LINK}
 <style>${PRIVATE_CSS}
 html{scroll-behavior:smooth}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
-.card{scroll-margin-top:76px}
+.card{scroll-margin-top:calc(var(--nh,60px) + 16px)}
 #clubsList .item .t span,#pwPeople .item .t span{display:block}
-nav.tabs{position:sticky;top:0;z-index:20;display:flex;gap:8px;overflow-x:auto;white-space:nowrap;margin:-26px -18px 18px;padding:10px 18px;background:var(--bg);border-bottom:2px solid var(--rule);-webkit-overflow-scrolling:touch}
+nav.tabs{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;gap:8px;margin:-26px -18px 18px;padding:10px 18px;background:var(--bg);border-bottom:2px solid var(--rule)}
+nav.tabs select{display:none;width:100%;font:700 1rem var(--caps);letter-spacing:.04em;color:var(--ink);background:var(--surface);border:2px solid var(--rule);border-radius:2px;padding:9px 12px 8px;box-shadow:3px 3px 0 var(--rule)}
+@media (max-width:700px){nav.tabs a{display:none}nav.tabs select{display:block}}
 nav.tabs a{flex:none;font:700 1rem var(--caps);letter-spacing:.04em;color:var(--ink);text-decoration:none;background:var(--surface);border:2px solid var(--rule);border-radius:2px;padding:6px 14px 5px;box-shadow:3px 3px 0 var(--rule)}
 nav.tabs a:hover{background:var(--wash)}
 nav.tabs a[aria-current="true"]{background:var(--rule);color:var(--bg)}
@@ -1956,6 +1958,7 @@ nav.tabs .badge{margin-left:2px;padding:0 7px}
 <a href="#emailCard">Daily email</a>
 <a href="#backupCard">Backup</a>
 <a href="#loginCard">My login</a>
+<select id="tabSel" aria-label="Jump to a section"></select>
 </nav>
 <section class="card" id="pendCard" hidden>
 <h2>Waiting for your approval <span class="badge" id="pendN">0</span></h2>
@@ -2256,21 +2259,27 @@ $("f").reset();return load();
 (function(){
 var tabs=Array.prototype.slice.call(document.querySelectorAll("#tabs a"));
 var pc=$("pendCard"),pn=$("pendN");
-function syncPend(){$("tPend").hidden=pc.hidden;$("tPendN").textContent=pn.textContent;}
+var sel=$("tabSel");
+function buildSel(){var keep=sel.value;sel.innerHTML="";tabs.forEach(function(a){if(a.hidden)return;var o=document.createElement("option");o.value=a.getAttribute("href").slice(1);o.textContent=a.textContent.replace(/\\s+/g," ").trim();sel.appendChild(o);});if(keep)sel.value=keep;}
+function syncPend(){$("tPend").hidden=pc.hidden;$("tPendN").textContent=pn.textContent;buildSel();}
 new MutationObserver(syncPend).observe(pc,{attributes:true,attributeFilter:["hidden"]});
 new MutationObserver(syncPend).observe(pn,{childList:true,characterData:true,subtree:true});
 syncPend();
+function setNh(){var h=$("tabs").offsetHeight;document.documentElement.style.setProperty("--nh",h+"px");return h;}
+if(window.ResizeObserver)new ResizeObserver(setNh).observe($("tabs"));
 function onScroll(){
 var y=window.pageYOffset||document.documentElement.scrollTop,appOn=!$("app").hidden;
+var nh=setNh();
 $("toTop").hidden=!(appOn&&y>500);
 var cur=null;
-tabs.forEach(function(a){var t=$(a.getAttribute("href").slice(1));if(t&&!t.hidden&&t.getBoundingClientRect().top<=110)cur=a;});
+tabs.forEach(function(a){var t=$(a.getAttribute("href").slice(1));if(t&&!t.hidden&&t.getBoundingClientRect().top<=nh+24)cur=a;});
 tabs.forEach(function(a){if(a===cur)a.setAttribute("aria-current","true");else a.removeAttribute("aria-current");});
-if(cur&&cur.scrollIntoView&&tabs.length&&$("tabs").scrollWidth>$("tabs").clientWidth){var box=$("tabs");box.scrollLeft=cur.offsetLeft-20;}
+if(cur){var v=cur.getAttribute("href").slice(1);if(sel.value!==v)sel.value=v;}
 }
 window.addEventListener("scroll",onScroll,{passive:true});window.addEventListener("resize",onScroll);
 $("toTop").addEventListener("click",function(){window.scrollTo({top:0});$("toTop").blur();});
-tabs.forEach(function(a){a.addEventListener("click",function(e){var t=$(a.getAttribute("href").slice(1));if(!t)return;e.preventDefault();t.scrollIntoView();if(t.id!=="pendCard")history.replaceState(null,"",location.pathname);});});
+tabs.forEach(function(a){a.addEventListener("click",function(e){var t=$(a.getAttribute("href").slice(1));if(!t)return;e.preventDefault();setNh();t.scrollIntoView();if(t.id!=="pendCard")history.replaceState(null,"",location.pathname);});});
+sel.addEventListener("change",function(){var t=$(sel.value);if(t){setNh();t.scrollIntoView();if(t.id!=="pendCard")history.replaceState(null,"",location.pathname);}sel.blur();});
 onScroll();
 })();
 var edId=null;
