@@ -504,7 +504,7 @@ const KINDS = [["square", "Square"], ["round", "Round"], ["line", "Line"], ["clo
 const SEED_LESSONS = [{"club":"diamond-squares","dow":0,"starts":"from Jan 4","time":"7–9 pm","cls":"Round dance basics","hall":"wdc","other":"","cost":"$7 / lesson","deal":""},{"club":"wild-rose-ramblers","dow":1,"starts":"from Jan 5","time":"6:30–8:30 pm","cls":"Beginner / refresher square dance","hall":"nsdc","other":"","cost":"$5 / lesson","deal":""},{"club":"hoodoo-valley-hoedowners","dow":1,"starts":"from Jan 5","time":"","cls":"Beginning square dance","hall":"sph","other":"","cost":"Ask the club","deal":""},{"club":"model-t-squares","dow":2,"starts":"from Jan 13","time":"7–8:30 pm","cls":"Beginning square dance. Plus class at 6 pm, also from Jan 13, for strong Mainstream dancers","hall":"nsdc","other":"","cost":"$5 / lesson","deal":""},{"club":"star-shooters","dow":2,"starts":"from Jan 20","time":"7–8:30 pm","cls":"Beginning square dance","hall":"wdc","other":"","cost":"Ask the club","deal":""},{"club":"valley-cross-trailers","dow":3,"starts":"from Jan 7","time":"7–8:30 pm","cls":"Beginning square dance","hall":"wdc","other":"","cost":"$7 per person per lesson or $70 for 12 weeks","deal":"First lesson is free"},{"club":"coeurly-qs","dow":3,"starts":"January","time":"6:30–8 pm","cls":"Beginning Mainstream square dance","hall":"hfc","other":"","cost":"$5 / lesson","deal":""}];
 const SEED = [{"id":"coeurly-qs","name":"Coeurly Qs","kind":"square","style":"Mainstream squares","sched":"1st Saturday","halls":["hfc"],"other":"","site":""},{"id":"wild-rose-ramblers","name":"Wild Rose Ramblers","kind":"square","style":"Square dance","sched":"1st Saturday","halls":["nsdc"],"other":"","site":"https://wildroseramblers.org/"},{"id":"diamond-squares","name":"Diamond Squares","kind":"square","style":"Mainstream squares","sched":"2nd Saturday","halls":["wdc"],"other":"","site":""},{"id":"model-t-squares","name":"Model T Squares","kind":"square","style":"Mainstream squares","sched":"3rd Saturday","halls":["nsdc"],"other":"","site":""},{"id":"star-shooters","name":"Star Shooters","kind":"square","style":"Mainstream squares","sched":"4th Saturday","halls":["wdc"],"other":"","site":""},{"id":"valley-cross-trailers","name":"Valley Cross Trailers","kind":"square","style":"Plus (3rd Fri) and Mainstream (4th Fri)","sched":"Fridays","halls":["wdc"],"other":"","site":""},{"id":"octoplus","name":"Octoplus","kind":"square","style":"Plus Squares DBD Workshop/Dance","sched":"Tuesdays, year-round","halls":["esg"],"other":"","site":""},{"id":"hoodoo-valley-hoedowners","name":"Hoodoo Valley Hoedowners","kind":"square","style":"Mainstream squares","sched":"Dates vary, contact club","halls":["sph"],"other":"","site":""},{"id":"twin-city-twirlers","name":"Twin City Twirlers","kind":"square round","style":"Mainstream squares and rounds","sched":"1st & 3rd Saturdays","halls":["twc"],"other":"","site":"http://www.twincitytwirlers.com/"},{"id":"roundup-workshop","name":"Roundup Workshop","kind":"round","style":"Round dance","sched":"Tuesdays","halls":["wdc"],"other":"","site":""},{"id":"spokane-carousels","name":"Spokane Carousels","kind":"round","style":"Round dance","sched":"First three Thursdays","halls":["esg"],"other":"","site":""},{"id":"wag-arounds","name":"Wag Arounds","kind":"round","style":"Round dance, Phases 2–5","sched":"1st Sunday and 2nd Friday","halls":["wdc"],"other":"","site":""},{"id":"jamm-country-line-dancers","name":"JAMM Country Line Dancers","kind":"line","style":"Western line dancing","sched":"Mon, Tue and Fri","halls":["nsdc","wdc"],"other":"","site":"https://www.jammcountrylinedancing.com/"},{"id":"heart-beats","name":"Heart Beats","kind":"clog","style":"Clogging","sched":"Wednesday mornings","halls":[],"other":"Deer Park, WA","site":""}];
 
-const CLUB_COLS = "id, name, kind, style, sched, halls, other, site, phone, email, note, token, pos, updated, by, lemail, lsalt, lhash, lmust, llast";
+const CLUB_COLS = "id, name, kind, style, sched, halls, other, site, phone, email, note, token, pos, updated, by, lemail, lsalt, lhash, lmust, llast, lkey, lkeyat, lkeylast";
 let clubsReady = null;
 async function cdb(env) {
   const D = await db(env);
@@ -512,7 +512,7 @@ async function cdb(env) {
     const had = await D.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'clubs'").first();
     await D.prepare("CREATE TABLE IF NOT EXISTS clubs (id TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL DEFAULT '', style TEXT NOT NULL DEFAULT '', sched TEXT NOT NULL DEFAULT '', halls TEXT NOT NULL DEFAULT '', other TEXT NOT NULL DEFAULT '', site TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '', email TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', token TEXT NOT NULL, pos INTEGER NOT NULL DEFAULT 0, updated TEXT NOT NULL DEFAULT '', by TEXT NOT NULL DEFAULT '')").run();
     const have = ((await D.prepare("PRAGMA table_info(clubs)").all()).results || []).map((c) => c.name);
-    const more = { by: "TEXT NOT NULL DEFAULT ''", lemail: "TEXT NOT NULL DEFAULT ''", lsalt: "TEXT NOT NULL DEFAULT ''", lhash: "TEXT NOT NULL DEFAULT ''", lmust: "INTEGER NOT NULL DEFAULT 0", llast: "TEXT NOT NULL DEFAULT ''" };
+    const more = { by: "TEXT NOT NULL DEFAULT ''", lemail: "TEXT NOT NULL DEFAULT ''", lsalt: "TEXT NOT NULL DEFAULT ''", lhash: "TEXT NOT NULL DEFAULT ''", lmust: "INTEGER NOT NULL DEFAULT 0", llast: "TEXT NOT NULL DEFAULT ''", lkey: "TEXT NOT NULL DEFAULT ''", lkeyat: "TEXT NOT NULL DEFAULT ''", lkeylast: "TEXT NOT NULL DEFAULT ''" };
     for (const k in more) if (have.indexOf(k) < 0) await D.prepare("ALTER TABLE clubs ADD COLUMN " + k + " " + more[k]).run();
     const hadLessons = await D.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'lessons'").first();
     await D.prepare("CREATE TABLE IF NOT EXISTS lessons (id INTEGER PRIMARY KEY AUTOINCREMENT, club TEXT NOT NULL, dow INTEGER NOT NULL, starts TEXT NOT NULL DEFAULT '', time TEXT NOT NULL DEFAULT '', cls TEXT NOT NULL, hall TEXT NOT NULL DEFAULT '', other TEXT NOT NULL DEFAULT '', cost TEXT NOT NULL DEFAULT '', deal TEXT NOT NULL DEFAULT '')").run();
@@ -546,7 +546,7 @@ function rowToClub(r, withKey) {
     halls: r.halls ? r.halls.split(",").filter(Boolean) : [],
     other: r.other, site: r.site, phone: r.phone, email: r.email, note: r.note,
   };
-  if (withKey) { c.updated = r.updated; c.by = r.by || ""; c.login = r.lemail || ""; c.hasPw = !!r.lhash; c.must = !!r.lmust; c.last = r.llast || ""; }
+  if (withKey) { c.updated = r.updated; c.by = r.by || ""; c.login = r.lemail || ""; c.hasPw = !!r.lhash; c.must = !!r.lmust; c.last = r.llast || ""; c.hasKey = !!r.lkey; c.keyAt = r.lkeyat || ""; c.keyLast = r.lkeylast || ""; }
   return c;
 }
 async function listClubs(env, withKey) {
@@ -1006,8 +1006,33 @@ function cleanEmail(s) {
   const e = clean(s, 120).toLowerCase();
   return /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(e) ? e : "";
 }
+/* ---- private access links: a long random key in the link, only its fingerprint is kept here ---- */
+async function keyHash(key) {
+  return hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("club-key:" + key))));
+}
+function newKey() {
+  const b = crypto.getRandomValues(new Uint8Array(32));
+  return btoa(String.fromCharCode.apply(null, b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
 /* checks the email and password sent with a request; returns { row } or { res } (a response to send back) */
 async function clubAuth(request, env, allowMust) {
+  const given = String(request.headers.get("x-club-key") || "").trim();
+  if (given) {
+    const ip0 = request.headers.get("cf-connecting-ip") || "unknown";
+    const rk0 = "rl:key:" + ip0 + ":" + Math.floor(Date.now() / 3600000);
+    const tries0 = parseInt(await env.FLYERS.get(rk0), 10) || 0;
+    if (tries0 >= 30) return { res: json({ error: "Too many tries. Please wait an hour, then open your link again." }, 429) };
+    const D0 = await cdb(env);
+    const row0 = /^[A-Za-z0-9_-]{40,64}$/.test(given) ? await D0.prepare("SELECT " + CLUB_COLS + " FROM clubs WHERE lkey = ? AND lkey <> ''").bind(await keyHash(given)).first() : null;
+    if (!row0) {
+      await env.FLYERS.put(rk0, String(tries0 + 1), { expirationTtl: 3700 });
+      await new Promise((r) => setTimeout(r, 700));
+      return { res: json({ error: "This link no longer works. Please ask the Council webmaster for a new one.", badKey: true }, 401) };
+    }
+    const nowIso = new Date().toISOString();
+    if (!row0.lkeylast || nowIso.slice(0, 13) !== row0.lkeylast.slice(0, 13)) await D0.prepare("UPDATE clubs SET lkeylast = ? WHERE id = ?").bind(nowIso, row0.id).run();
+    return { row: row0, viaKey: true };
+  }
   const email = cleanEmail(unurl(request.headers.get("x-club-email")));
   const pw = unurl(request.headers.get("x-club-password"));
   const ip = request.headers.get("cf-connecting-ip") || "unknown";
@@ -1036,7 +1061,7 @@ function clubInfo(row, lessons, admin) {
     lessonKinds: LESSON_KINDS,
     lessons: lessons.map((l) => ({ kind: lessonKind(l), dow: l.dow, starts: l.starts, time: l.time, cls: l.cls, hall: l.hall, other: l.other, cost: l.cost, deal: l.deal })),
   };
-  if (admin) o.login = { email: c.login, hasPw: c.hasPw, must: c.must, last: c.last };
+  if (admin) { o.login = { email: c.login, hasPw: c.hasPw, must: c.must, last: c.last }; o.link = { has: c.hasKey, at: c.keyAt, last: c.keyLast }; }
   return o;
 }
 async function saveClub(env, id, f, isAdmin, who) {
@@ -1073,6 +1098,7 @@ async function clubRoutes(request, env, path) {
       return json(clubInfo(row, await listLessons(env, row.id), false), 200, { "cache-control": "no-store" });
     }
     if (sub === "password" && method === "POST") {
+      if (au.viaKey) return json({ error: "You signed in with a private link, so there is no password to change." }, 400);
       const b = await readJson(request);
       const next = String((b && b.next) || "");
       if (next.length < 12 || next.length > 100) return json({ error: "Please choose a password with at least 12 letters or numbers." }, 400);
@@ -1127,7 +1153,7 @@ async function clubRoutes(request, env, path) {
         .bind(id, p.f.name, p.f.kind, p.f.style, p.f.sched, p.f.halls.join(","), p.f.other, p.f.site, p.f.phone, p.f.email, p.f.note, newToken(), ((last && last.m) || 0) + 1, new Date().toISOString(), whoIs(request)).run();
       return json({ ok: true, id });
     }
-    const m = path.match(/^\/api\/admin\/clubs\/([a-z0-9-]+)(\/lessons|\/login)?$/);
+    const m = path.match(/^\/api\/admin\/clubs\/([a-z0-9-]+)(\/lessons|\/login|\/link)?$/);
     if (m) {
       const row = await D.prepare("SELECT " + CLUB_COLS + " FROM clubs WHERE id = ?").bind(m[1]).first();
       if (!row) return json({ error: "That club was not found." }, 404);
@@ -1150,6 +1176,16 @@ async function clubRoutes(request, env, path) {
         if (p.error) return json({ error: p.error }, 400);
         await saveLessons(env, row.id, p.list);
         await D.prepare("UPDATE clubs SET updated = ?, by = ? WHERE id = ?").bind(new Date().toISOString(), whoIs(request), row.id).run();
+        return json({ ok: true });
+      }
+      if (part === "/link" && method === "POST") {
+        const key = newKey();
+        const now = new Date().toISOString();
+        await D.prepare("UPDATE clubs SET lkey = ?, lkeyat = ?, lkeylast = '' WHERE id = ?").bind(await keyHash(key), now, row.id).run();
+        return json({ ok: true, link: new URL(request.url).origin + "/club#k=" + key, at: now });
+      }
+      if (part === "/link" && method === "DELETE") {
+        await D.prepare("UPDATE clubs SET lkey = '', lkeyat = '', lkeylast = '' WHERE id = ?").bind(row.id).run();
         return json({ ok: true });
       }
       if (part === "/login" && method === "POST") {
@@ -1384,7 +1420,17 @@ textarea{min-height:90px}
 
 <section class="card" id="adminBox" hidden>
 <h2>Admin tools</h2>
-<span class="lab" style="margin-top:0">Login for this club</span>
+<span class="lab" style="margin-top:0">Private access link <small>(the easy way)</small></span>
+<p class="hint" style="margin-top:0">Send this club a link. Anyone who opens it can update the club's information, with no password. Making a new link stops the old one from working.</p>
+<p class="hint" id="linkState" style="margin-top:0"></p>
+<p style="margin:10px 0 0"><button type="button" id="mkLink">Create access link</button> <button type="button" class="del" id="rmLink" hidden>Turn off link</button></p>
+<div class="msg ok" id="linkBox" hidden>
+<p style="margin:0 0 8px">The link is shown only now, so copy the message below and send it. If you lose it, make a new link.</p>
+<textarea id="linkMsg" class="box" rows="9" readonly></textarea>
+<p style="margin:10px 0 0"><button type="button" class="light" id="copyLink">Copy this message</button></p>
+</div>
+<hr style="border:0;border-top:1px solid var(--line);margin:22px 0">
+<span class="lab" style="margin-top:0">Password login <small>(older way)</small></span>
 <p class="hint" id="loginState" style="margin-top:0"></p>
 <label for="lemailA">Email of the person who will sign in for this club</label>
 <input type="email" id="lemailA" autocapitalize="off">
@@ -1406,12 +1452,18 @@ var q=new URLSearchParams(location.search),cid=q.get("id")||"",isNew=q.get("new"
 var admin=!!(cid||isNew);
 var pw=sessionStorage.getItem("fpw")||"";
 var ce=sessionStorage.getItem("cem")||"",cp=sessionStorage.getItem("cpw")||"";
+var ck="";
+if(!admin){
+try{var hm=location.hash.match(/[#&]k=([A-Za-z0-9_-]{40,64})/);
+if(hm){localStorage.setItem("ckey",hm[1]);history.replaceState(null,"",location.pathname+location.search);}
+ck=localStorage.getItem("ckey")||"";}catch(e){var hm2=location.hash.match(/[#&]k=([A-Za-z0-9_-]{40,64})/);ck=hm2?hm2[1]:"";}
+}
 var club=null,info=null;
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
 function show(el,t,cls){el.hidden=false;el.textContent=t;el.className="msg "+cls;}
 function api(path,method,body){
 var h={};
-if(admin)h["x-admin-password"]=pw;else{h["x-club-email"]=encodeURIComponent(ce);h["x-club-password"]=encodeURIComponent(cp);}
+if(admin)h["x-admin-password"]=pw;else if(ck)h["x-club-key"]=ck;else{h["x-club-email"]=encodeURIComponent(ce);h["x-club-password"]=encodeURIComponent(cp);}
 var isForm=typeof FormData!=="undefined"&&body instanceof FormData;
 if(body&&!isForm)h["content-type"]="application/json";
 return fetch(path,{method:method||"GET",headers:h,body:body?(isForm?body:JSON.stringify(body)):undefined}).then(function(r){return r.json().catch(function(){return {};}).then(function(d){if(!r.ok){var e=new Error(d.error||"Something went wrong. Please try again.");e.status=r.status;e.data=d;throw e;}return d;});});
@@ -1452,13 +1504,13 @@ $("site").value=club.site||"";$("phone").value=club.phone||"";$("email").value=c
 $("halls").innerHTML=d.halls.map(function(h){return '<label class="chk"><input type="checkbox" name="hall" value="'+esc(h.id)+'"'+(club.halls.indexOf(h.id)>-1?' checked':'')+'><span>'+esc(h.name)+'<small>'+esc(h.address)+'</small></span></label>';}).join("");
 drawLessons(d.lessons||[]);
 $("lessonsCard").hidden=isNew;
-$("flyerCard").hidden=admin;$("pwCard").hidden=admin;
+$("flyerCard").hidden=admin;$("pwCard").hidden=admin||!!ck;
 if(admin){
 $("adminOnly").hidden=false;$("name").required=true;
 var ks=(club.kind||"").split(" ");
 $("kinds").innerHTML=d.kinds.map(function(k){return '<label class="chk"><input type="checkbox" name="kind" value="'+k[0]+'"'+(ks.indexOf(k[0])>-1?' checked':'')+'><span>'+esc(k[1])+'</span></label>';}).join("");
 $("adminBox").hidden=isNew;
-if(!isNew)drawLogin(d.login);
+if(!isNew){drawLogin(d.login);drawLink(d.link);}
 }else{
 $("signed").hidden=false;$("signedName").textContent=club.name;
 loadFlyers();
@@ -1532,13 +1584,14 @@ $("ff").reset();return loadFlyers();
 });
 
 /* ---------- sign in, password ---------- */
-function signOut(){sessionStorage.removeItem("cem");sessionStorage.removeItem("cpw");ce="";cp="";$("lp").value="";$("fatal").hidden=true;showOnly("loginCard");}
+function signOut(){if(ck&&!confirm("Sign out on this device? To come back you will need to open your private link again."))return;try{localStorage.removeItem("ckey");}catch(e){}ck="";sessionStorage.removeItem("cem");sessionStorage.removeItem("cpw");ce="";cp="";$("lp").value="";$("fatal").hidden=true;showOnly("loginCard");}
 function enter(){
 api("/api/club/me").then(function(d){
 if(d.mustChange){showOnly("mustCard");return;}
 fill(d);
 }).catch(function(er){
-if(er.status===401||er.status===429){sessionStorage.removeItem("cem");sessionStorage.removeItem("cpw");ce="";cp="";showOnly("loginCard");show($("lmsg"),er.message,"err");}
+if(ck&&(er.status===401||er.status===429)){if(er.status===401){try{localStorage.removeItem("ckey");}catch(e2){}ck="";}showOnly("loginCard");show($("lmsg"),er.message,"err");}
+else if(er.status===401||er.status===429){sessionStorage.removeItem("cem");sessionStorage.removeItem("cpw");ce="";cp="";showOnly("loginCard");show($("lmsg"),er.message,"err");}
 else fatal(er.message);
 });
 }
@@ -1560,6 +1613,12 @@ $("mgo").addEventListener("click",function(){changePw($("mp1").value,$("mp2").va
 $("cpgo").addEventListener("click",function(){changePw($("cp1").value,$("cp2").value,$("cpmsg"),function(){$("cp1").value="";$("cp2").value="";show($("cpmsg"),"Done. Your password is changed. Please remember it.","ok");});});
 
 /* ---------- admin tools ---------- */
+function drawLink(l){
+l=l||{};
+$("linkState").textContent=l.has?("A link is active, made "+nice((l.at||"").slice(0,10))+(l.last?". Last used "+nice(l.last.slice(0,10))+".":". Not used yet.")):"No link yet.";
+$("mkLink").textContent=l.has?"Make a new link (stops the old one)":"Create access link";
+$("rmLink").hidden=!l.has;
+}
 function drawLogin(l){
 l=l||{};
 $("loginState").textContent=l.email?("Login email: "+l.email+(l.hasPw?(l.must?" (has not signed in yet, still on the temporary password)":(l.last?" (last signed in "+nice(l.last.slice(0,10))+")":"")):"")):"No login yet. Type the email of the person who will keep this club up to date.";
@@ -1580,6 +1639,21 @@ drawLogin({email:d.email,hasPw:true,must:true});
 });
 $("copyInvite").addEventListener("click",function(){var t=$("invite");t.select();var done=function(){$("copyInvite").textContent="Copied!";setTimeout(function(){$("copyInvite").textContent="Copy this message";},1800);};
 if(navigator.clipboard)navigator.clipboard.writeText(t.value).then(done,function(){document.execCommand("copy");done();});else{document.execCommand("copy");done();}});
+$("mkLink").addEventListener("click",function(){
+var b=this;
+if(!$("rmLink").hidden&&!confirm("Make a new link? The old link will stop working right away."))return;
+$("fatal").hidden=true;b.disabled=true;
+api("/api/admin/clubs/"+encodeURIComponent(cid)+"/link","POST").then(function(d){
+$("linkMsg").value="Hello! Here is a private link for "+club.name+" on the Spokane Area Council website, so your club can keep its information up to date.\\n\\n"+d.link+"\\n\\nOpen it to update your club's details, your beginner lessons and your flyers. There is no password. Anyone who has this link can change your club's information, so please do not post it or forward it. Save this message or bookmark the page so you can come back any time.\\n\\nThank you!";
+$("linkBox").hidden=false;drawLink({has:true,at:new Date().toISOString(),last:""});
+}).catch(function(er){alert(er.message);}).then(function(){b.disabled=false;});
+});
+$("copyLink").addEventListener("click",function(){var t=$("linkMsg");t.select();var done=function(){$("copyLink").textContent="Copied!";setTimeout(function(){$("copyLink").textContent="Copy this message";},1800);};
+if(navigator.clipboard)navigator.clipboard.writeText(t.value).then(done,function(){document.execCommand("copy");done();});else{document.execCommand("copy");done();}});
+$("rmLink").addEventListener("click",function(){
+if(!confirm("Turn off the link? Nobody will be able to use it until you make a new one."))return;
+api("/api/admin/clubs/"+encodeURIComponent(cid)+"/link","DELETE").then(function(){$("linkBox").hidden=true;drawLink({});}).catch(function(er){alert(er.message);});
+});
 $("rmLogin").addEventListener("click",function(){
 if(!confirm("Remove the login for this club? Nobody will be able to sign in for it until you create a new one."))return;
 api("/api/admin/clubs/"+encodeURIComponent(cid)+"/login","DELETE").then(function(){$("tempBox").hidden=true;drawLogin({});}).catch(function(er){alert(er.message);});
@@ -1595,7 +1669,7 @@ if(admin){
 if(!pw){fatal("Please open this page from the admin page, so it knows the Council password.");var a=document.createElement("p");a.innerHTML='<a href="/admin">Go to the admin page</a>';$("fatal").appendChild(a);}
 else if(isNew){info={halls:HALLS_LIST,kinds:KINDS_LIST,dows:DOWS_LIST};fill({club:{name:"",kind:"square",style:"",sched:"",halls:[],other:"",site:"",phone:"",email:"",note:""},halls:HALLS_LIST,kinds:KINDS_LIST,dows:DOWS_LIST,lessons:[]});}
 else api("/api/admin/clubs/"+encodeURIComponent(cid)).then(fill).catch(function(er){fatal(er.message);});
-}else if(ce&&cp){enter();}
+}else if(ck||(ce&&cp)){enter();}
 else showOnly("loginCard");
 })();
 </script>
