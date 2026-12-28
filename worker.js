@@ -302,11 +302,12 @@ function notifyList(env) {
   });
   return seen.slice(0, 3);
 }
-async function sendEmail(env, subject, text, replyTo) {
+async function sendEmail(env, subject, text, replyTo, attachments) {
   const to = notifyList(env);
   if (!env.RESEND_API_KEY || !to.length) throw new Error("Email is not set up yet. Add the secrets RESEND_API_KEY and NOTIFY_EMAIL.");
   const msg = { from: "Spokane Council Website <onboarding@resend.dev>", to, subject, text };
   if (replyTo) msg.reply_to = replyTo;
+  if (attachments && attachments.length) msg.attachments = attachments;
   const r = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { authorization: "Bearer " + env.RESEND_API_KEY, "content-type": "application/json" },
@@ -358,6 +359,61 @@ async function dailyCheck(env) {
     "Hello,\n\n" + n + (n === 1 ? " flyer is" : " flyers are") + " waiting for approval on the Spokane Area Council website.\n\n" +
     "Open the private page, enter the Council password, and tap Approve or Reject:\n" + adminLink(env) + "\n\n" +
     "You get this email once a day, at 8 pm, and only when something is waiting.");
+}
+
+/* ---------- weekly backup ---------- */
+/* Sunday at 8 pm Spokane time: the information kept in the database is emailed to the Council addresses as one file.
+   Passwords, private links and their fingerprints are left out. Flyer files and gallery photos are not in it. */
+const BACKUP_LEFT_OUT = ["token", "lsalt", "lhash", "lkey"];
+function pacificWeekday() {
+  return new Intl.DateTimeFormat("en-US", { timeZone: TZ, weekday: "short" }).format(new Date());
+}
+async function buildBackup(env) {
+  const D = await cdb(env);
+  await fdb(env);
+  await pdb(env);
+  const want = [
+    ["clubs", "SELECT * FROM clubs ORDER BY pos, name"],
+    ["lessons", "SELECT * FROM lessons ORDER BY id"],
+    ["faq", "SELECT * FROM faq ORDER BY pos, id"],
+    ["photos", "SELECT * FROM photos ORDER BY created"],
+    ["flyers", "SELECT * FROM flyers ORDER BY date"],
+  ];
+  const tables = {}, counts = {};
+  for (const w of want) {
+    const rows = ((await D.prepare(w[1]).all()).results || []).map((r) => {
+      const o = {};
+      for (const k in r) if (BACKUP_LEFT_OUT.indexOf(k) < 0) o[k] = r[k];
+      return o;
+    });
+    tables[w[0]] = rows;
+    counts[w[0]] = rows.length;
+  }
+  const made = new Date().toISOString();
+  const body = JSON.stringify({
+    about: "Backup of the Spokane Area Council website information. Passwords and private links are not included. Flyer files and gallery photos are not included.",
+    made, counts, tables,
+  }, null, 1);
+  return { body, counts, made };
+}
+function toBase64(str) {
+  const bytes = new TextEncoder().encode(str);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
+  return btoa(bin);
+}
+async function emailBackup(env) {
+  const b = await buildBackup(env);
+  const day = todayPacific();
+  const c = b.counts;
+  await sendEmail(env, "Weekly backup of the Council website (" + day + ")",
+    "Hello,\n\nThis is the weekly backup of the information on the Spokane Area Council website. The file is attached. Please keep it somewhere safe, and keep a few of the older ones.\n\n" +
+    "In this backup: " + c.clubs + " clubs, " + c.lessons + " beginner lessons, " + c.faq + " FAQ answers, " + c.photos + " gallery photo records, and " + c.flyers + " flyer records.\n\n" +
+    "It contains club and flyer contact details, so please do not post it publicly.\n\n" +
+    "What is not in it: the flyer files and uploaded gallery photos themselves (keep the originals), and club passwords and private links (new ones can be made on the admin page if the site ever has to be rebuilt).\n\n" +
+    "To restore from a backup, send the file to whoever looks after the website.\n\n" +
+    "You get this email every Sunday at 8 pm. You can also make one any time on the admin page, under Backup.",
+    null, [{ filename: "council-website-backup-" + day + ".json", content: toBase64(b.body) }]);
 }
 
 const EXT = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "application/pdf": "pdf" };
@@ -1767,6 +1823,18 @@ export default {
       await D.prepare("UPDATE flyers SET status = 'live' WHERE id = ? AND status = 'pending'").bind(m[1]).run();
       return json({ ok: true });
     }
+    if (path === "/api/admin/backup" && request.method === "GET") {
+      const bad = await checkAuth(request, env); if (bad) return bad;
+      try {
+        const b = await buildBackup(env);
+        return new Response(b.body, { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "content-disposition": 'attachment; filename="council-website-backup-' + todayPacific() + '.json"' } });
+      } catch (e) { return json({ error: "Could not make the backup: " + e.message }, 500); }
+    }
+    if (path === "/api/admin/backup-email" && request.method === "POST") {
+      const bad = await checkAuth(request, env); if (bad) return bad;
+      try { await emailBackup(env); } catch (e) { return json({ error: e.message }, 500); }
+      return json({ ok: true });
+    }
     if (path === "/api/admin/test-email" && request.method === "POST") {
       const bad = await checkAuth(request, env); if (bad) return bad;
       try {
@@ -1841,6 +1909,7 @@ export default {
 
   async scheduled(event, env, ctx) {
     ctx.waitUntil(dailyCheck(env).catch((e) => console.error("Daily flyer email failed: " + e.message)));
+    if (pacificHour() === 20 && pacificWeekday() === "Sun") ctx.waitUntil(emailBackup(env).catch((e) => console.error("Weekly backup email failed: " + e.message)));
   },
 };
 
@@ -1885,6 +1954,7 @@ nav.tabs .badge{margin-left:2px;padding:0 7px}
 <a href="#faqCard">FAQ</a>
 <a href="#clubsCard">Clubs</a>
 <a href="#emailCard">Daily email</a>
+<a href="#backupCard">Backup</a>
 <a href="#loginCard">My login</a>
 </nav>
 <section class="card" id="pendCard" hidden>
@@ -1979,6 +2049,12 @@ nav.tabs .badge{margin-left:2px;padding:0 7px}
 <p class="hint" style="margin-top:0">At 8 pm every day, an email is sent only if flyers are waiting for approval.</p>
 <p style="margin:14px 0 0"><button class="light" id="testmail" type="button">Send me a test email</button></p>
 <div class="msg" id="mailMsg" hidden></div>
+</section>
+<section class="card" id="backupCard">
+<h2>Backup</h2>
+<p class="hint" style="margin-top:0">Every Sunday at 8 pm, the Council email addresses get a backup file with all the club, lesson, FAQ, photo and flyer information. It does not include passwords, private links, flyer files or the gallery photos themselves. You can also make one right now.</p>
+<p style="margin:14px 0 0"><button class="light" id="bkmail" type="button">Email me a backup now</button> <button class="light" id="bkdl" type="button">Download a backup</button></p>
+<div class="msg" id="bkMsg" hidden></div>
 </section>
 <section class="card" id="loginCard">
 <h2>Your login</h2>
@@ -2152,6 +2228,14 @@ api("/api/admin/flyers/"+id,{method:"DELETE"}).then(function(){row.remove();setP
 $("testmail").addEventListener("click",function(){
 var b=this;b.disabled=true;$("mailMsg").hidden=true;
 api("/api/admin/test-email",{method:"POST"}).then(function(){show($("mailMsg"),"Sent! Check your inbox (and spam folder) for the test email.","ok");}).catch(function(er){show($("mailMsg"),er.message,"err");}).then(function(){b.disabled=false;});
+});
+$("bkmail").addEventListener("click",function(){
+var b=this;b.disabled=true;$("bkMsg").hidden=true;
+api("/api/admin/backup-email",{method:"POST"}).then(function(){show($("bkMsg"),"Sent! Check your inbox (and spam folder) for the backup email.","ok");}).catch(function(er){show($("bkMsg"),er.message,"err");}).then(function(){b.disabled=false;});
+});
+$("bkdl").addEventListener("click",function(){
+var b=this;b.disabled=true;$("bkMsg").hidden=true;
+blobUrl("/api/admin/backup").then(function(u){var a=document.createElement("a");a.href=u;a.download="council-website-backup.json";document.body.appendChild(a);a.click();a.remove();show($("bkMsg"),"Backup downloaded. Keep it somewhere safe.","ok");}).catch(function(){show($("bkMsg"),"Could not make the backup.","err");}).then(function(){b.disabled=false;});
 });
 ${UPLOAD_JS}$("f").addEventListener("submit",function(e){
 e.preventDefault();
